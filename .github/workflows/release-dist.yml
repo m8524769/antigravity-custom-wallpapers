@@ -1,0 +1,50 @@
+name: Build and Publish dist Branch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-dist
+  cancel-in-progress: true
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VP_GIT_HOOKS: '0'
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm, Node.js, and install dependencies
+        uses: pnpm/setup@v3
+        with:
+          cache: true
+
+      - name: Check formatting, lint, and types
+        run: pnpm check
+
+      - name: Build plugin dist
+        run: pnpm build
+
+      - name: Publish dist to orphan dist branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          STAGE="$(mktemp -d)"
+          trap 'rm -rf "$STAGE"' EXIT
+          cp -a dist/. "$STAGE/"
+          cd "$STAGE"
+          git init -b dist
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore(release): build custom-wallpapers dist (${GITHUB_SHA::7})"
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" \
+            push --force "https://github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/dist

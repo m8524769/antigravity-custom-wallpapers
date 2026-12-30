@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.vite/
+.vite-hooks/_/
+.DS_Store
+Thumbs.db
+*.tmp

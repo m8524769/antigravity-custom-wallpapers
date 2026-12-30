@@ -1,0 +1,12 @@
+{
+  "custom-wallpapers-rotator": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./scripts/rotate-wallpaper.mjs --hook",
+        "timeout": 5
+      }
+    ]
+  }
+}

@@ -1,0 +1,171 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light dark;
+
+  --background: var(--color-background-primary, #ffffff);
+  --foreground: var(--color-text-primary, #18181b);
+  --card: var(--color-background-secondary, #f4f4f6);
+  --card-foreground: var(--color-text-primary, #18181b);
+  --popover: var(--color-background-primary, #ffffff);
+  --popover-foreground: var(--color-text-primary, #18181b);
+  --primary: var(--color-ring-primary, var(--color-text-info, #2563eb));
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-background-secondary, #f4f4f6);
+  --secondary-foreground: var(--color-text-primary, #18181b);
+  --muted: var(--color-background-secondary, #f4f4f6);
+  --muted-foreground: var(--color-text-secondary, #63636e);
+  --accent: var(--color-background-tertiary, #eaeaef);
+  --accent-foreground: var(--color-text-primary, #18181b);
+  --destructive: var(--color-text-danger, #dc2626);
+  --destructive-foreground: #ffffff;
+  --border: var(--color-border-primary, rgba(24, 24, 27, 0.12));
+  --input: var(--color-border-primary, rgba(24, 24, 27, 0.18));
+  --ring: var(--color-ring-primary, var(--color-text-info, #2563eb));
+  --scroll-thumb: #a1a1aa;
+
+  accent-color: var(--primary);
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --background: var(--color-background-primary, #101010);
+    --foreground: var(--color-text-primary, #f4f4f5);
+    --card: var(--color-background-secondary, #1c1d21);
+    --card-foreground: var(--color-text-primary, #f4f4f5);
+    --popover: var(--color-background-primary, #18191d);
+    --popover-foreground: var(--color-text-primary, #f4f4f5);
+    --primary: var(--color-ring-primary, var(--color-text-info, #60a5fa));
+    --secondary: var(--color-background-secondary, #222329);
+    --secondary-foreground: var(--color-text-primary, #f4f4f5);
+    --muted: var(--color-background-secondary, #202127);
+    --muted-foreground: var(--color-text-secondary, #a1a1aa);
+    --accent: var(--color-background-tertiary, #282a32);
+    --accent-foreground: var(--color-text-primary, #f4f4f5);
+    --destructive: var(--color-text-danger, #ef4444);
+    --border: var(--color-border-primary, rgba(255, 255, 255, 0.12));
+    --input: var(--color-border-primary, rgba(255, 255, 255, 0.18));
+    --ring: var(--color-ring-primary, var(--color-text-info, #60a5fa));
+    --scroll-thumb: #52525b;
+  }
+}
+
+:root[data-theme='dark'],
+:root.dark {
+  color-scheme: dark;
+
+  --background: var(--color-background-primary, #101010);
+  --foreground: var(--color-text-primary, #f4f4f5);
+  --card: var(--color-background-secondary, #1c1d21);
+  --card-foreground: var(--color-text-primary, #f4f4f5);
+  --popover: var(--color-background-primary, #18191d);
+  --popover-foreground: var(--color-text-primary, #f4f4f5);
+  --primary: var(--color-ring-primary, var(--color-text-info, #60a5fa));
+  --secondary: var(--color-background-secondary, #222329);
+  --secondary-foreground: var(--color-text-primary, #f4f4f5);
+  --muted: var(--color-background-secondary, #202127);
+  --muted-foreground: var(--color-text-secondary, #a1a1aa);
+  --accent: var(--color-background-tertiary, #282a32);
+  --accent-foreground: var(--color-text-primary, #f4f4f5);
+  --destructive: var(--color-text-danger, #ef4444);
+  --border: var(--color-border-primary, rgba(255, 255, 255, 0.12));
+  --input: var(--color-border-primary, rgba(255, 255, 255, 0.18));
+  --ring: var(--color-ring-primary, var(--color-text-info, #60a5fa));
+  --scroll-thumb: #52525b;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scroll-thumb);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [data-slot='slider']:not([data-disabled]) {
+    cursor: pointer;
+  }
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--color-background-primary, transparent);
+    color: var(--foreground);
+    font-family: var(--font-sans, system-ui, -apple-system, 'Segoe UI', sans-serif);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+[data-slot='select-item']:not([data-disabled]) {
+  cursor: pointer;
+}
+
+.gallery-shell {
+  container-type: inline-size;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+
+@container (min-width: 900px) {
+  .gallery-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
