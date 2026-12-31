@@ -138,7 +138,7 @@ export function renderFeatheredToCanvas(
 }
 
 export function buildColVeilGradient(mode: PreviewMode, cfg: FeatherModeConfig): string {
-  const rgb = mode === 'light' ? '255,255,255' : '18,18,20';
+  const rgb = mode === 'light' ? '255,255,255' : '7,7,8';
   const peak = cfg.colOpacity;
   const edge = peak >= 0.02 ? Math.max(0, peak - 0.01) : peak;
   const rampPct = cfg.colRamp * 100;
@@ -155,6 +155,50 @@ export function buildColVeilGradient(mode: PreviewMode, cfg: FeatherModeConfig):
     stops.push(`rgba(${rgb},${(edge * w).toFixed(3)}) ${(100 - rampPct * t).toFixed(2)}%`);
   }
   return `linear-gradient(to right, ${stops.join(', ')})`;
+}
+
+function srgbChannelToLinear(c: number): number {
+  const s = Math.min(255, Math.max(0, c)) / 255;
+  return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+}
+
+function relativeLuminance(r: number, g: number, b: number): number {
+  return (
+    0.2126 * srgbChannelToLinear(r) +
+    0.7152 * srgbChannelToLinear(g) +
+    0.0722 * srgbChannelToLinear(b)
+  );
+}
+
+const LIGHT_FG_LUMINANCE = relativeLuminance(10, 10, 12); // #0A0A0C
+const DARK_FG_LUMINANCE = 1; // #FFFFFF
+
+export type ContrastGrade = 'AAA' | 'AA' | 'low';
+
+export function computeWorstContrast(
+  mode: PreviewMode,
+  cfg: Pick<FeatherModeConfig, 'fadeMax' | 'colOpacity'>,
+): { ratio: number; grade: ContrastGrade } {
+  const transmittance = Math.min(1, Math.max(0, (1 - cfg.fadeMax) * (1 - cfg.colOpacity)));
+  let bgLum: number;
+  let fgLum: number;
+  if (mode === 'light') {
+    const worst = (1 - transmittance) * 255;
+    bgLum = relativeLuminance(worst, worst, worst);
+    fgLum = LIGHT_FG_LUMINANCE;
+  } else {
+    const r = transmittance * 255 + (1 - transmittance) * 7;
+    const g = transmittance * 255 + (1 - transmittance) * 7;
+    const b = transmittance * 255 + (1 - transmittance) * 8;
+    bgLum = relativeLuminance(r, g, b);
+    fgLum = DARK_FG_LUMINANCE;
+  }
+  const hi = Math.max(bgLum, fgLum);
+  const lo = Math.min(bgLum, fgLum);
+  const raw = (hi + 0.05) / (lo + 0.05);
+  const ratio = Math.floor(raw * 10) / 10;
+  const grade: ContrastGrade = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'low';
+  return { ratio, grade };
 }
 
 function canvasToWebpBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {

@@ -49,6 +49,19 @@ const LOCK_STALE_MS = 10000;
 let tmpSeq = 0;
 const makeTmpPath = (filePath) => `${filePath}.${process.pid}.${++tmpSeq}.tmp`;
 
+const DEFAULT_THEME_SEEDS = {
+  light: {
+    background: '#FFFFFF',
+    foreground: '#0A0A0C',
+    primary: '#2F75C3',
+  },
+  dark: {
+    background: '#070708',
+    foreground: '#FFFFFF',
+    primary: '#2F71E3',
+  },
+};
+
 const DEFAULT_FEATHER_CONFIG = {
   light: {
     rOuter: 0.06,
@@ -146,7 +159,7 @@ function computeLayer1Signatures(pair) {
 function buildChatColumnSvg(mode, cfg) {
   const isLight = mode === 'light';
   const id = isLight ? 'colFadeLight' : 'colFadeDark';
-  const color = isLight ? '#FFFFFF' : '#121214';
+  const color = isLight ? '#FFFFFF' : '#070708';
   const peak = clamp(cfg.colOpacity, 0, 0.95, isLight ? 0.69 : 0.67);
   const edge = peak >= 0.02 ? Math.max(0, peak - 0.01) : peak;
   const rampPct = clamp(cfg.colRamp, 0.02, 0.4, 0.175) * 100;
@@ -419,6 +432,16 @@ function listWallpaperSets() {
   return custom;
 }
 
+function seedsMatch(actual, expected) {
+  if (!actual || typeof actual !== 'object') return false;
+  const expectedKeys = Object.keys(expected);
+  const actualKeys = Object.keys(actual);
+  if (actualKeys.length !== expectedKeys.length) return false;
+  return expectedKeys.every(
+    (k) => typeof actual[k] === 'string' && actual[k].toUpperCase() === expected[k].toUpperCase(),
+  );
+}
+
 function readThemeInfo(fname) {
   try {
     const parsed = JSON.parse(readFileSync(join(THEMES_DIR, fname), 'utf-8'));
@@ -436,7 +459,8 @@ function readThemeInfo(fname) {
     ) {
       return null;
     }
-    return { id, home, chat, chatColumn };
+    const seeds = parsed?.seeds && typeof parsed.seeds === 'object' ? parsed.seeds : null;
+    return { id, home, chat, chatColumn, seeds };
   } catch {
     return null;
   }
@@ -452,7 +476,8 @@ function themeMatchesMode(mode, fname, expectedId) {
     info.id === expectedId &&
     info.home === `assets/user/wallpapers/${expectedId}/home.webp` &&
     info.chat === resolveChatRel(expectedId, mode) &&
-    info.chatColumn === resolveChatColumnRel(mode)
+    info.chatColumn === resolveChatColumnRel(mode) &&
+    seedsMatch(info.seeds, DEFAULT_THEME_SEEDS[mode])
   );
 }
 
@@ -555,7 +580,7 @@ function writeThemeForMode(mode, fname, setId) {
     id: `user-${mode}`,
     label: 'Custom Wallpapers',
     mode,
-    seeds: {},
+    seeds: { ...DEFAULT_THEME_SEEDS[mode] },
     wallpapers: {
       home: {
         src: `assets/user/wallpapers/${setId}/home.webp`,

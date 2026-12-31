@@ -1,7 +1,8 @@
 import { cn } from 'cn';
 import { Moon, Sun, SunMoon, Trash2 } from 'lucide-react';
-import { useT } from '@/lib/i18n';
-import type { PreviewMode } from '@/lib/types';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/ui/tooltip';
+import { useT } from '#lib/i18n';
+import type { PreviewMode } from '#lib/types';
 
 interface GalleryCardProps {
   src: string;
@@ -97,34 +98,42 @@ export function GalleryCard({
       </button>
 
       <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-        <button
-          type="button"
-          disabled={disabled}
-          title={t.card.deleteAria}
-          aria-label={t.card.deleteAria}
-          onClick={(e) => {
-            e.stopPropagation();
-            onRequestDelete();
-          }}
-          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white/90 opacity-0 backdrop-blur-xs transition-all hover:bg-destructive hover:text-white focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring group-hover:opacity-100 disabled:pointer-events-none"
-        >
-          <Trash2 className="size-4" aria-hidden="true" />
-        </button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label={t.card.deleteAria}
+              onClick={(e) => {
+                e.stopPropagation();
+                onRequestDelete();
+              }}
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white/90 opacity-0 backdrop-blur-xs transition-all hover:bg-destructive hover:text-white focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring group-hover:opacity-100 data-[state=delayed-open]:opacity-100 data-[state=instant-open]:opacity-100 disabled:pointer-events-none"
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent sideOffset={6}>{t.card.deleteAria}</TooltipContent>
+        </Tooltip>
 
         {!isBothActive && (
-          <button
-            type="button"
-            disabled={disabled}
-            title={t.card.setBothAria}
-            aria-label={t.card.setBothAria}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelectBoth();
-            }}
-            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white/90 opacity-0 backdrop-blur-xs transition-all hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring group-hover:opacity-100 disabled:pointer-events-none"
-          >
-            <SunMoon className="size-4" aria-hidden="true" />
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                disabled={disabled}
+                aria-label={t.card.setBothAria}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectBoth();
+                }}
+                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white/90 opacity-0 backdrop-blur-xs transition-all hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring group-hover:opacity-100 data-[state=delayed-open]:opacity-100 data-[state=instant-open]:opacity-100 disabled:pointer-events-none"
+              >
+                <SunMoon className="size-4" aria-hidden="true" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent sideOffset={6}>{t.card.setBothAria}</TooltipContent>
+          </Tooltip>
         )}
       </div>
     </div>

@@ -1,8 +1,8 @@
 import { cn } from 'cn';
 import { Moon, Sun } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -10,18 +10,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+} from '#components/ui/dialog';
+import { Input } from '#components/ui/input';
+import { Label } from '#components/ui/label';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { Slider } from '@/components/ui/slider';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+} from '#components/ui/select';
+import { Slider } from '#components/ui/slider';
+import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import {
   FeatherError,
   TARGET_H,
@@ -29,12 +29,13 @@ import {
   THUMB_H,
   THUMB_W,
   buildColVeilGradient,
+  computeWorstContrast,
   decodeDataUrlImage,
   encodeFeatheredChat,
   releaseCanvas,
   renderFeatheredToCanvas,
-} from '@/lib/feather';
-import { useT } from '@/lib/i18n';
+} from '#lib/feather';
+import { useT } from '#lib/i18n';
 import {
   type CurveType,
   type FeatherModeConfig,
@@ -47,7 +48,7 @@ import {
   clonePair,
   computeModeSig,
   pairsEqual,
-} from '@/lib/types';
+} from '#lib/types';
 
 type ApplyStage = 'idle' | 'column' | 'single' | 'batch';
 
@@ -90,7 +91,7 @@ function SliderRow({
 }: SliderRowProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2 text-sm">
+      <div className="flex items-center justify-between gap-2 text-sm select-none">
         <span className="text-muted-foreground">{label}</span>
         <output className="font-semibold tabular-nums text-foreground">{valueText}</output>
       </div>
@@ -161,6 +162,7 @@ export function FeatherTunerDialog({
   });
   const cfg = draft[mode];
   const centerVis = Math.round((1 - cfg.fadeMax) * (1 - cfg.colOpacity) * 100);
+  const worstContrast = computeWorstContrast(mode, cfg);
   const colVeilBg = useMemo(() => buildColVeilGradient(mode, cfg), [mode, cfg]);
 
   const activeItem = useMemo(() => {
@@ -416,7 +418,27 @@ export function FeatherTunerDialog({
           {/* Left: 1:1 calibrated mock-chat preview */}
           <div className="flex flex-col gap-2.5 md:sticky md:top-0">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-              <span>{t.tuner.centerVisibility(centerVis)}</span>
+              <div className="flex flex-col gap-0.5 tabular-nums">
+                <span>{t.tuner.centerVisibility(centerVis)}</span>
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1.5 text-xs',
+                    worstContrast.grade === 'low' ? 'text-destructive' : 'text-muted-foreground',
+                  )}
+                >
+                  <span>{t.tuner.minContrast(worstContrast.ratio.toFixed(1))}</span>
+                  <span
+                    className={cn(
+                      'rounded px-1.5 py-0.5 text-[10px] leading-none font-semibold',
+                      worstContrast.grade === 'low'
+                        ? 'bg-destructive/15 text-destructive'
+                        : 'bg-secondary text-foreground',
+                    )}
+                  >
+                    {worstContrast.grade === 'low' ? t.tuner.contrastLow : worstContrast.grade}
+                  </span>
+                </span>
+              </div>
               <Tabs value={layout} onValueChange={(v) => setLayout(v as PreviewLayout)}>
                 <TabsList aria-label={t.tuner.layoutAria}>
                   <TabsTrigger value="normal">{t.tuner.layoutNormal}</TabsTrigger>
@@ -429,8 +451,8 @@ export function FeatherTunerDialog({
             <div className="flex items-center justify-center rounded-xl border bg-card p-2">
               <div
                 className={cn(
-                  'relative overflow-hidden rounded-lg border',
-                  mode === 'dark' ? 'bg-[#121214]' : 'bg-white',
+                  'relative overflow-hidden rounded-lg border select-none',
+                  mode === 'dark' ? 'bg-[#070708]' : 'bg-white',
                   layout === 'narrow'
                     ? 'aspect-[1.25/1] h-[min(340px,60vw)] max-w-full'
                     : layout === 'wide'
@@ -459,7 +481,7 @@ export function FeatherTunerDialog({
                   <div
                     className={cn(
                       'flex flex-col gap-2 text-[10px] leading-[1.45]',
-                      mode === 'dark' ? 'text-[#f4f4f5]' : 'text-[#18181b]',
+                      mode === 'dark' ? 'text-white' : 'text-[#0a0a0c]',
                     )}
                   >
                     <div

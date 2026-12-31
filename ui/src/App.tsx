@@ -7,24 +7,25 @@ import {
 import { cn } from 'cn';
 import { ImagePlus, Moon, Plus, RefreshCw, SlidersHorizontal, Sun } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
-import { FeatherTunerDialog } from '@/components/FeatherTunerDialog';
-import { GalleryCard } from '@/components/GalleryCard';
-import { ImportDialog } from '@/components/ImportDialog';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Switch } from '@/components/ui/switch';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { isImageFile } from '@/lib/feather';
-import { I18nContext, MESSAGES, type Locale, resolveLocale } from '@/lib/i18n';
+import { DeleteConfirmDialog } from '#components/DeleteConfirmDialog';
+import { FeatherTunerDialog } from '#components/FeatherTunerDialog';
+import { GalleryCard } from '#components/GalleryCard';
+import { ImportDialog } from '#components/ImportDialog';
+import { Button } from '#components/ui/button';
+import { Label } from '#components/ui/label';
+import { Skeleton } from '#components/ui/skeleton';
+import { Switch } from '#components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { TooltipProvider } from '#components/ui/tooltip';
+import { isImageFile } from '#lib/feather';
+import { I18nContext, MESSAGES, type Locale, resolveLocale } from '#lib/i18n';
 import {
   INITIAL_FEATHER_STATE,
   type FeatherState,
   type PreviewMode,
   type SelectMode,
   type WallpaperItem,
-} from '@/lib/types';
+} from '#lib/types';
 
 const PAGE_SIZE = 12;
 
@@ -480,251 +481,253 @@ export function App() {
 
   return (
     <I18nContext value={t}>
-      <div
-        className={cn(
-          'gallery-shell flex min-h-dvh flex-col bg-transparent text-foreground transition-opacity duration-150',
-          hostReady ? 'opacity-100' : 'opacity-0',
-        )}
-      >
-        <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b bg-[color-mix(in_srgb,var(--background)_82%,transparent)] px-4 py-3 backdrop-blur-md md:px-6">
-          <Tabs
-            value={previewMode}
-            onValueChange={(v) => {
-              manualPreviewRef.current = true;
-              setPreviewMode(v === 'dark' ? 'dark' : 'light');
-            }}
-          >
-            <TabsList aria-label={t.header.modeAria}>
-              <TabsTrigger value="light">
-                <Sun className="size-3.5" aria-hidden="true" />
-                <span>{t.common.light}</span>
-              </TabsTrigger>
-              <TabsTrigger value="dark">
-                <Moon className="size-3.5" aria-hidden="true" />
-                <span>{t.common.dark}</span>
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
-            <div className="inline-flex items-center gap-2 py-0.5 whitespace-nowrap">
-              <Switch
-                id={autoRotateId}
-                checked={autoRotate}
-                disabled={!connected}
-                onCheckedChange={(checked) => void handleToggleAutoRotate(checked)}
-              />
-              <Label
-                htmlFor={autoRotateId}
-                className="cursor-pointer font-normal text-muted-foreground hover:text-foreground"
-              >
-                {t.header.autoRotate}
-              </Label>
-            </div>
-
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={controlsLocked || items.length === 0}
-              onClick={openTunerDialog}
+      <TooltipProvider delayDuration={300}>
+        <div
+          className={cn(
+            'gallery-shell flex min-h-dvh flex-col bg-transparent text-foreground transition-opacity duration-150',
+            hostReady ? 'opacity-100' : 'opacity-0',
+          )}
+        >
+          <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b bg-[color-mix(in_srgb,var(--background)_82%,transparent)] px-4 py-3 backdrop-blur-md md:px-6">
+            <Tabs
+              value={previewMode}
+              onValueChange={(v) => {
+                manualPreviewRef.current = true;
+                setPreviewMode(v === 'dark' ? 'dark' : 'light');
+              }}
             >
-              <SlidersHorizontal className="size-4" aria-hidden="true" />
-              <span>{t.header.featherTuner}</span>
-            </Button>
+              <TabsList aria-label={t.header.modeAria}>
+                <TabsTrigger value="light">
+                  <Sun className="size-3.5" aria-hidden="true" />
+                  <span>{t.common.light}</span>
+                </TabsTrigger>
+                <TabsTrigger value="dark">
+                  <Moon className="size-3.5" aria-hidden="true" />
+                  <span>{t.common.dark}</span>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
 
-            <Button
-              type="button"
-              size="sm"
-              variant="default"
-              disabled={controlsLocked}
-              onClick={() => openImportDialog()}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              <span>{t.header.import}</span>
-            </Button>
-          </div>
-        </header>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+              <div className="inline-flex items-center gap-2 py-0.5 whitespace-nowrap">
+                <Switch
+                  id={autoRotateId}
+                  checked={autoRotate}
+                  disabled={!connected}
+                  onCheckedChange={(checked) => void handleToggleAutoRotate(checked)}
+                />
+                <Label
+                  htmlFor={autoRotateId}
+                  className="cursor-pointer font-normal text-muted-foreground hover:text-foreground"
+                >
+                  {t.header.autoRotate}
+                </Label>
+              </div>
 
-        <main className="flex-1 p-4 md:px-6 md:py-5">
-          {partialLoadError && !loadError && (
-            <div
-              role="alert"
-              className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-foreground"
-            >
-              <span>{t.errors.partialLoadFailed}</span>
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={loading}
-                onClick={() => void boot()}
+                disabled={controlsLocked || items.length === 0}
+                onClick={openTunerDialog}
               >
-                <RefreshCw className="size-3.5" aria-hidden="true" />
-                <span>{t.common.retry}</span>
+                <SlidersHorizontal className="size-4" aria-hidden="true" />
+                <span>{t.header.featherTuner}</span>
               </Button>
-            </div>
-          )}
-          {loading && items.length === 0 ? (
-            <div className="gallery-grid">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <Skeleton key={idx} className="aspect-video w-full rounded-xl" />
-              ))}
-            </div>
-          ) : loadError ? (
-            <div className="flex flex-col items-center justify-center gap-3 py-16 text-center text-muted-foreground">
-              <p className="m-0 text-sm">{t.errors[loadError]}</p>
-              <Button type="button" variant="outline" onClick={() => void boot()}>
-                <RefreshCw className="size-4" aria-hidden="true" />
-                <span>{t.common.retry}</span>
-              </Button>
-            </div>
-          ) : items.length === 0 ? (
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                if (connected) setEmptyDragging(true);
-              }}
-              onDragLeave={() => setEmptyDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setEmptyDragging(false);
-                if (!connected) return;
-                const files = Array.from(e.dataTransfer?.files ?? []).filter(isImageFile);
-                if (files.length === 0) {
-                  showToast(t.import.pickImagesError, true);
-                  return;
-                }
-                openImportDialog(files);
-              }}
-              className={cn(
-                'mx-auto mt-8 flex max-w-md flex-col items-center justify-center gap-3.5 rounded-2xl border border-dashed px-6 py-12 text-center transition-colors',
-                emptyDragging ? 'border-primary bg-accent' : 'border-border bg-card/60',
-              )}
-            >
-              <div className="flex size-12 items-center justify-center rounded-xl bg-secondary text-primary">
-                <ImagePlus className="size-6" aria-hidden="true" />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <h1 className="m-0 text-base font-semibold text-foreground">{t.empty.title}</h1>
-                <p className="m-0 text-sm text-muted-foreground">{t.empty.description}</p>
-              </div>
+
               <Button
                 type="button"
+                size="sm"
                 variant="default"
-                disabled={!connected}
+                disabled={controlsLocked}
                 onClick={() => openImportDialog()}
               >
                 <Plus className="size-4" aria-hidden="true" />
-                <span>{t.empty.action}</span>
+                <span>{t.header.import}</span>
               </Button>
             </div>
-          ) : (
-            <section aria-label={t.gallery.listAria} className="gallery-grid">
-              {items.map((item, idx) => (
-                <GalleryCard
-                  key={item.id}
-                  src={item.thumb}
-                  isLightActive={item.id === activeLightId}
-                  isDarkActive={item.id === activeDarkId}
-                  targetMode={previewMode}
-                  deferred={idx >= PAGE_SIZE}
-                  disabled={controlsLocked}
-                  onSelect={() => void handleSelectWallpaper(item.id, previewMode)}
-                  onSelectBoth={() => void handleSelectWallpaper(item.id, 'both')}
-                  onRequestDelete={() => openDeleteDialog(item)}
-                />
-              ))}
-            </section>
+          </header>
+
+          <main className="flex-1 p-4 md:px-6 md:py-5">
+            {partialLoadError && !loadError && (
+              <div
+                role="alert"
+                className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-foreground"
+              >
+                <span>{t.errors.partialLoadFailed}</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={loading}
+                  onClick={() => void boot()}
+                >
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
+                  <span>{t.common.retry}</span>
+                </Button>
+              </div>
+            )}
+            {loading && items.length === 0 ? (
+              <div className="gallery-grid">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <Skeleton key={idx} className="aspect-video w-full rounded-xl" />
+                ))}
+              </div>
+            ) : loadError ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-16 text-center text-muted-foreground">
+                <p className="m-0 text-sm">{t.errors[loadError]}</p>
+                <Button type="button" variant="outline" onClick={() => void boot()}>
+                  <RefreshCw className="size-4" aria-hidden="true" />
+                  <span>{t.common.retry}</span>
+                </Button>
+              </div>
+            ) : items.length === 0 ? (
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (connected) setEmptyDragging(true);
+                }}
+                onDragLeave={() => setEmptyDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setEmptyDragging(false);
+                  if (!connected) return;
+                  const files = Array.from(e.dataTransfer?.files ?? []).filter(isImageFile);
+                  if (files.length === 0) {
+                    showToast(t.import.pickImagesError, true);
+                    return;
+                  }
+                  openImportDialog(files);
+                }}
+                className={cn(
+                  'mx-auto mt-8 flex max-w-md flex-col items-center justify-center gap-3.5 rounded-2xl border border-dashed px-6 py-12 text-center transition-colors',
+                  emptyDragging ? 'border-primary bg-accent' : 'border-border bg-card/60',
+                )}
+              >
+                <div className="flex size-12 items-center justify-center rounded-xl bg-secondary text-primary">
+                  <ImagePlus className="size-6" aria-hidden="true" />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <h1 className="m-0 text-base font-semibold text-foreground">{t.empty.title}</h1>
+                  <p className="m-0 text-sm text-muted-foreground">{t.empty.description}</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="default"
+                  disabled={!connected}
+                  onClick={() => openImportDialog()}
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  <span>{t.empty.action}</span>
+                </Button>
+              </div>
+            ) : (
+              <section aria-label={t.gallery.listAria} className="gallery-grid">
+                {items.map((item, idx) => (
+                  <GalleryCard
+                    key={item.id}
+                    src={item.thumb}
+                    isLightActive={item.id === activeLightId}
+                    isDarkActive={item.id === activeDarkId}
+                    targetMode={previewMode}
+                    deferred={idx >= PAGE_SIZE}
+                    disabled={controlsLocked}
+                    onSelect={() => void handleSelectWallpaper(item.id, previewMode)}
+                    onSelectBoth={() => void handleSelectWallpaper(item.id, 'both')}
+                    onRequestDelete={() => openDeleteDialog(item)}
+                  />
+                ))}
+              </section>
+            )}
+          </main>
+
+          {importMounted && (
+            <ImportDialog
+              open={importOpen}
+              initialFiles={droppedFiles}
+              targetMode={previewMode}
+              featherConfig={feather.activeConfig}
+              callTool={callTool}
+              onOpenChange={(next) => {
+                setImportOpen(next);
+                if (!next) setDroppedFiles([]);
+              }}
+              onBatchImported={({
+                items: addedItems,
+                activeLightId: nextLight,
+                activeDarkId: nextDark,
+                feather: nextFeather,
+                appliedMode,
+              }) => {
+                applyFeatherPayload(nextFeather);
+                setItems((prev) => {
+                  const existing = new Set(prev.map((item) => item.id));
+                  const unique = addedItems.filter((item) => !existing.has(item.id));
+                  return unique.length > 0 ? [...prev, ...unique] : prev;
+                });
+                const appliedFirst =
+                  nextLight !== undefined && addedItems.some((it) => it.id === nextLight);
+                if (nextLight !== undefined) setActiveLightId(nextLight);
+                if (nextDark !== undefined) setActiveDarkId(nextDark);
+                if (appliedMode !== 'none' || appliedFirst) selectSeqRef.current++;
+
+                const multi = addedItems.length > 1;
+                const msg = t.toast;
+                if (appliedMode === 'both' || (appliedMode === 'none' && appliedFirst)) {
+                  showToast(multi ? msg.importedBothBatch : msg.importedBothSingle);
+                } else if (appliedMode === 'light') {
+                  showToast(multi ? msg.importedLightBatch : msg.importedLightSingle);
+                } else if (appliedMode === 'dark') {
+                  showToast(multi ? msg.importedDarkBatch : msg.importedDarkSingle);
+                } else {
+                  showToast(multi ? msg.importedOnlyBatch : msg.importedOnlySingle);
+                }
+              }}
+            />
           )}
-        </main>
 
-        {importMounted && (
-          <ImportDialog
-            open={importOpen}
-            initialFiles={droppedFiles}
-            targetMode={previewMode}
-            featherConfig={feather.activeConfig}
-            callTool={callTool}
-            onOpenChange={(next) => {
-              setImportOpen(next);
-              if (!next) setDroppedFiles([]);
-            }}
-            onBatchImported={({
-              items: addedItems,
-              activeLightId: nextLight,
-              activeDarkId: nextDark,
-              feather: nextFeather,
-              appliedMode,
-            }) => {
-              applyFeatherPayload(nextFeather);
-              setItems((prev) => {
-                const existing = new Set(prev.map((item) => item.id));
-                const unique = addedItems.filter((item) => !existing.has(item.id));
-                return unique.length > 0 ? [...prev, ...unique] : prev;
-              });
-              const appliedFirst =
-                nextLight !== undefined && addedItems.some((it) => it.id === nextLight);
-              if (nextLight !== undefined) setActiveLightId(nextLight);
-              if (nextDark !== undefined) setActiveDarkId(nextDark);
-              if (appliedMode !== 'none' || appliedFirst) selectSeqRef.current++;
-
-              const multi = addedItems.length > 1;
-              const msg = t.toast;
-              if (appliedMode === 'both' || (appliedMode === 'none' && appliedFirst)) {
-                showToast(multi ? msg.importedBothBatch : msg.importedBothSingle);
-              } else if (appliedMode === 'light') {
-                showToast(multi ? msg.importedLightBatch : msg.importedLightSingle);
-              } else if (appliedMode === 'dark') {
-                showToast(multi ? msg.importedDarkBatch : msg.importedDarkSingle);
-              } else {
-                showToast(multi ? msg.importedOnlyBatch : msg.importedOnlySingle);
-              }
-            }}
-          />
-        )}
-
-        {tunerMounted && (
-          <FeatherTunerDialog
-            open={tunerOpen}
-            initialMode={previewMode}
-            activeLightId={activeLightId}
-            activeDarkId={activeDarkId}
-            items={items}
-            feather={feather}
-            callTool={callTool}
-            onOpenChange={setTunerOpen}
-            onFeatherUpdated={applyFeatherPayload}
-            onToast={(msg) => showToast(msg)}
-          />
-        )}
-
-        {deleteMounted && (
-          <DeleteConfirmDialog
-            open={deleteTarget !== null}
-            thumbSrc={deleteTarget?.thumb ?? deleteThumb}
-            deleting={deleting}
-            onOpenChange={(next) => {
-              if (!next) setDeleteTarget(null);
-            }}
-            onConfirm={() => void handleConfirmDelete()}
-          />
-        )}
-
-        <div
-          role="status"
-          aria-live="polite"
-          className={cn(
-            'pointer-events-none fixed bottom-4 left-1/2 z-[70] -translate-x-1/2 rounded-full px-4 py-2 text-sm font-medium shadow-lg transition-all duration-150',
-            toast.tone === 'error'
-              ? 'bg-destructive text-destructive-foreground'
-              : 'bg-foreground text-background',
-            toast.visible ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
+          {tunerMounted && (
+            <FeatherTunerDialog
+              open={tunerOpen}
+              initialMode={previewMode}
+              activeLightId={activeLightId}
+              activeDarkId={activeDarkId}
+              items={items}
+              feather={feather}
+              callTool={callTool}
+              onOpenChange={setTunerOpen}
+              onFeatherUpdated={applyFeatherPayload}
+              onToast={(msg) => showToast(msg)}
+            />
           )}
-        >
-          {toast.text}
+
+          {deleteMounted && (
+            <DeleteConfirmDialog
+              open={deleteTarget !== null}
+              thumbSrc={deleteTarget?.thumb ?? deleteThumb}
+              deleting={deleting}
+              onOpenChange={(next) => {
+                if (!next) setDeleteTarget(null);
+              }}
+              onConfirm={() => void handleConfirmDelete()}
+            />
+          )}
+
+          <div
+            role="status"
+            aria-live="polite"
+            className={cn(
+              'pointer-events-none fixed bottom-4 left-1/2 z-[70] -translate-x-1/2 rounded-full px-4 py-2 text-sm font-medium shadow-lg transition-all duration-150',
+              toast.tone === 'error'
+                ? 'bg-destructive text-destructive-foreground'
+                : 'bg-foreground text-background',
+              toast.visible ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
+            )}
+          >
+            {toast.text}
+          </div>
         </div>
-      </div>
+      </TooltipProvider>
     </I18nContext>
   );
 }

@@ -7,11 +7,6 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig({
   root: resolve(__dirname, 'ui'),
   plugins: [react(), tailwindcss(), viteSingleFile()],
-  resolve: {
-    alias: {
-      '@': resolve(__dirname, 'ui/src'),
-    },
-  },
   build: {
     outDir: resolve(__dirname, 'dist/assets'),
     emptyOutDir: false,
