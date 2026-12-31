@@ -2,17 +2,15 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A custom wallpaper plugin for Google Antigravity. It keeps Antigravity's default Light/Dark colors and syntax highlighting untouched while adding a built-in **`Wallpapers`** gallery with batch import, independent Light/Dark pairing, feathering & frosted-blur tuning, and optional new-chat rotation.
+A lightweight, visual custom wallpaper plugin for Google Antigravity. Built purely on official plugin APIs for Windows, macOS, and Linux with one-command `agy` CLI install—no app patching, no local build, and no AI credits spent—while keeping Antigravity's native Light/Dark colors and syntax highlighting untouched.
 
 ## Features
 
-- **Keeps Default Theme Colors**: Preserves Antigravity's native Light/Dark interface and code highlighting without overriding your color scheme.
-- **Readable Feathering & Frosted Blur**: Keeps outer edges sharp while smoothly fading and softly blurring the central chat area so text stays easy to read—even when resizing windows or toggling sidebars.
-- **Independent Light & Dark Wallpapers**: Pick different wallpapers for Light and Dark modes freely, or assign the same image to both in one click.
-- **Multi-Select Batch Import**: Click or drag-and-drop one or multiple local images (`PNG / JPG / WebP / AVIF`); images are automatically cropped to 16:9 and ready to use.
-- **Live Feathering Tuner & Presets**: Tune feathering and frosted blur independently for Light and Dark modes with live chat preview and custom presets.
+- **Visual Local Library & Batch Import**: Open the built-in **`Wallpapers`** gallery to click or drag-and-drop one or multiple local images (`PNG / JPG / WebP / AVIF`). Images are automatically cropped to 16:9, switchable in one click, and easy to remove anytime.
+- **Live Feathering & Frosted-Blur Tuner**: Keeps outer artwork sharp while smoothly fading and softly blurring the central reading column so text stays legible. Tune Light and Dark parameters independently with live multi-layout chat preview (standard / narrow / wide) and custom presets.
+- **Independent Light & Dark Pairing**: Pick different wallpapers for Light and Dark modes freely, or assign the same image to both in one click.
 - **Optional New-Chat Rotation**: Off by default; turn it on to automatically switch wallpapers whenever you start a new conversation.
-- **Safe Upgrades**: Wallpapers and presets are stored outside the plugin folder, so updating or reinstalling never loses your data.
+- **Zero App Patching & Safe Upgrades**: Preserves Antigravity's default Light/Dark colors and code highlighting, needs no extra software, stays intact across Antigravity updates, and stores your wallpapers and presets outside the plugin folder so updating or reinstalling never loses your library.
 
 ## Requirements
 
@@ -60,7 +58,7 @@ Your wallpapers and presets are stored in `~/.gemini/antigravity/custom-wallpape
 
 ## Development
 
-Requires Node.js `>= 26.15.0` and `pnpm >= 12`.
+Requires Node.js and pnpm (see `.node-version` and `package.json` for exact versions).
 
 ```bash
 pnpm install       # Install dependencies
