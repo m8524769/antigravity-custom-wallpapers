@@ -7,7 +7,7 @@ A lightweight, visual custom wallpaper plugin for Google Antigravity. Built pure
 ## Features
 
 - **Visual Local Library & Batch Import**: Open the built-in **`Wallpapers`** gallery to click or drag-and-drop one or multiple local images (`PNG / JPG / WebP / AVIF`). Images are automatically cropped to 16:9 with drag-to-reposition framing, switchable in one click, and easy to remove anytime.
-- **Live Feathering & Frosted-Blur Tuner**: Keeps outer artwork sharp while smoothly fading and softly blurring the central reading column so text stays legible. Tune Light and Dark parameters independently with live multi-layout chat preview (standard / narrow / wide), live WCAG contrast check, and custom presets.
+- **Live Feathering & Frosted-Blur Tuner**: Keeps outer artwork sharp while smoothly fading and softly blurring the central text area so text stays legible. Tune Light and Dark parameters independently with live multi-layout chat preview (standard / narrow / wide), live WCAG contrast check, and custom presets.
 - **Independent Light & Dark Pairing**: Pick different wallpapers for Light and Dark modes freely, or assign the same image to both in one click.
 - **Optional New-Chat Rotation**: Off by default; turn it on to automatically switch wallpapers whenever you start a new conversation.
 - **Zero App Patching & Safe Upgrades**: Based on Antigravity's Default Light/Dark themes and code highlighting, needs no extra software, stays intact across Antigravity updates, and stores your wallpapers and presets outside the plugin folder so updating or reinstalling never loses your library.
