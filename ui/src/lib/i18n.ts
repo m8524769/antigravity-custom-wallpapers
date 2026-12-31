@@ -81,7 +81,7 @@ const en = {
     title: 'Feathering Tuner',
     description:
       'Tune dual-layer feathering and frosted blur independently for Light and Dark modes with live preview.',
-    centerVisibility: (pct: number) => `Center text visibility ~${pct}%`,
+    centerVisibility: (pct: number) => `Wallpaper behind text ~${pct}%`,
     minContrast: (ratio: string) => `Min contrast ≥${ratio}:1`,
     contrastLow: 'Low',
     layoutAria: 'Preview window ratio',
@@ -249,7 +249,7 @@ const zh: Messages = {
   tuner: {
     title: '羽化调校',
     description: '深浅模式独立调校双层羽化与毛玻璃模糊，拖动滑块即时预览',
-    centerVisibility: (pct: number) => `文字中心透过率约 ${pct}%`,
+    centerVisibility: (pct: number) => `文字区壁纸透出约 ${pct}%`,
     minContrast: (ratio: string) => `最低对比度 ≥${ratio}:1`,
     contrastLow: '偏低',
     layoutAria: '模拟窗口比例',
