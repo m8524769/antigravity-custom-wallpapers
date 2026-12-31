@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button';
+import { Button } from '#components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -6,8 +6,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { useT } from '@/lib/i18n';
+} from '#components/ui/dialog';
+import { useT } from '#lib/i18n';
 
 interface DeleteConfirmDialogProps {
   open: boolean;

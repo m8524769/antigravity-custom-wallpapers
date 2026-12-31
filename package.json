@@ -9,6 +9,11 @@
     "url": "https://github.com/m8524769/antigravity-custom-wallpapers.git"
   },
   "type": "module",
+  "imports": {
+    "#components/*": "./ui/src/components/*.tsx",
+    "#lib/*": "./ui/src/lib/*.ts",
+    "#hooks/*": "./ui/src/hooks/*.ts"
+  },
   "scripts": {
     "prepare": "vp config --no-agent",
     "dev": "vp dev",

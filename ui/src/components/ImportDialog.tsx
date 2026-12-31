@@ -9,8 +9,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -18,9 +18,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+} from '#components/ui/dialog';
+import { Label } from '#components/ui/label';
+import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { Tooltip, TooltipContent, TooltipTrigger } from '#components/ui/tooltip';
 import {
   FeatherError,
   MAX_FULL_BYTES,
@@ -36,9 +37,9 @@ import {
   isImageFile,
   releaseCanvas,
   renderCroppedCanvas,
-} from '@/lib/feather';
-import { useT } from '@/lib/i18n';
-import type { ApplyMode, AssetName, FeatherPair, PreviewMode, WallpaperItem } from '@/lib/types';
+} from '#lib/feather';
+import { useT } from '#lib/i18n';
+import type { ApplyMode, AssetName, FeatherPair, PreviewMode, WallpaperItem } from '#lib/types';
 
 const TARGET_ASPECT = TARGET_W / TARGET_H;
 
@@ -234,37 +235,46 @@ function CropPreviewFrame({
       )}
 
       {canPan && isShifted && (
-        <button
-          type="button"
-          title={t.import.cropResetAria}
-          aria-label={t.import.cropResetAria}
-          onClick={() => onFocalChange(entry.key, 0.5, 0.5)}
-          className={cn(
-            'absolute inline-flex cursor-pointer items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-primary',
-            compact ? 'top-1.5 left-1.5 size-6' : 'top-2 left-2 size-7',
-          )}
-        >
-          <RotateCcw className={compact ? 'size-3.5' : 'size-4'} aria-hidden="true" />
-        </button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              aria-label={t.import.cropResetAria}
+              onClick={() => onFocalChange(entry.key, 0.5, 0.5)}
+              className={cn(
+                'absolute inline-flex cursor-pointer items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-primary',
+                compact ? 'top-1.5 left-1.5 size-6' : 'top-2 left-2 size-7',
+              )}
+            >
+              <RotateCcw className={compact ? 'size-3.5' : 'size-4'} aria-hidden="true" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent sideOffset={6}>{t.import.cropResetAria}</TooltipContent>
+        </Tooltip>
       )}
 
       {!disabled && entry.status !== 'done' && (
-        <button
-          type="button"
-          aria-label={t.import.removeAria(entry.file.name)}
-          onClick={() => onRemove(entry.key)}
-          className={cn(
-            'absolute inline-flex cursor-pointer items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-destructive',
-            compact ? 'top-1.5 right-1.5 size-6' : 'top-2 right-2 size-7',
-          )}
-        >
-          <X className={compact ? 'size-3.5' : 'size-4'} aria-hidden="true" />
-        </button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              aria-label={t.import.removeAria(entry.file.name)}
+              onClick={() => onRemove(entry.key)}
+              className={cn(
+                'absolute inline-flex cursor-pointer items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-destructive',
+                compact ? 'top-1.5 right-1.5 size-6' : 'top-2 right-2 size-7',
+              )}
+            >
+              <X className={compact ? 'size-3.5' : 'size-4'} aria-hidden="true" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent sideOffset={6}>{t.import.removeTooltip}</TooltipContent>
+        </Tooltip>
       )}
 
       <span
         className={cn(
-          'pointer-events-none absolute truncate bg-black/65 text-white',
+          'pointer-events-none absolute truncate bg-black/65 text-white select-none',
           compact
             ? 'right-1.5 bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[11px]'
             : 'right-2 bottom-2 left-2 rounded-md px-2.5 py-1 text-center text-xs',
@@ -456,12 +466,12 @@ export function ImportDialog({
     let thumbCanvas: HTMLCanvasElement | null = null;
     try {
       try {
-        homeCanvas = renderCroppedCanvas(decoded, TARGET_W, TARGET_H, '#121214', focalX, focalY);
+        homeCanvas = renderCroppedCanvas(decoded, TARGET_W, TARGET_H, '#070708', focalX, focalY);
         thumbCanvas = renderCroppedCanvas(
           { source: homeCanvas, width: TARGET_W, height: TARGET_H, close: () => {} },
           THUMB_W,
           THUMB_H,
-          '#121214',
+          '#070708',
         );
       } finally {
         decoded.close();
@@ -742,7 +752,7 @@ export function ImportDialog({
                 {!uploading && (
                   <label
                     htmlFor={inputId}
-                    className="flex aspect-video cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-secondary/60 text-xs text-muted-foreground transition-colors hover:border-primary hover:bg-accent hover:text-foreground"
+                    className="flex aspect-video cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-secondary/60 text-xs text-muted-foreground transition-colors select-none hover:border-primary hover:bg-accent hover:text-foreground"
                   >
                     <Plus className="size-5" aria-hidden="true" />
                     <span>{t.import.addMoreShort}</span>

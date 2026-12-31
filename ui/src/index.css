@@ -6,24 +6,24 @@
   color-scheme: light dark;
 
   --background: var(--color-background-primary, #ffffff);
-  --foreground: var(--color-text-primary, #18181b);
+  --foreground: var(--color-text-primary, #0a0a0c);
   --card: var(--color-background-secondary, #f4f4f6);
-  --card-foreground: var(--color-text-primary, #18181b);
+  --card-foreground: var(--color-text-primary, #0a0a0c);
   --popover: var(--color-background-primary, #ffffff);
-  --popover-foreground: var(--color-text-primary, #18181b);
-  --primary: var(--color-ring-primary, var(--color-text-info, #2563eb));
+  --popover-foreground: var(--color-text-primary, #0a0a0c);
+  --primary: var(--color-ring-primary, var(--color-text-info, #2f75c3));
   --primary-foreground: #ffffff;
   --secondary: var(--color-background-secondary, #f4f4f6);
-  --secondary-foreground: var(--color-text-primary, #18181b);
+  --secondary-foreground: var(--color-text-primary, #0a0a0c);
   --muted: var(--color-background-secondary, #f4f4f6);
   --muted-foreground: var(--color-text-secondary, #63636e);
   --accent: var(--color-background-tertiary, #eaeaef);
-  --accent-foreground: var(--color-text-primary, #18181b);
+  --accent-foreground: var(--color-text-primary, #0a0a0c);
   --destructive: var(--color-text-danger, #dc2626);
   --destructive-foreground: #ffffff;
   --border: var(--color-border-primary, rgba(24, 24, 27, 0.12));
   --input: var(--color-border-primary, rgba(24, 24, 27, 0.18));
-  --ring: var(--color-ring-primary, var(--color-text-info, #2563eb));
+  --ring: var(--color-ring-primary, var(--color-text-info, #2f75c3));
   --scroll-thumb: #a1a1aa;
 
   accent-color: var(--primary);
@@ -32,23 +32,23 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --background: var(--color-background-primary, #101010);
-    --foreground: var(--color-text-primary, #f4f4f5);
+    --background: var(--color-background-primary, #070708);
+    --foreground: var(--color-text-primary, #ffffff);
     --card: var(--color-background-secondary, #1c1d21);
-    --card-foreground: var(--color-text-primary, #f4f4f5);
+    --card-foreground: var(--color-text-primary, #ffffff);
     --popover: var(--color-background-primary, #18191d);
-    --popover-foreground: var(--color-text-primary, #f4f4f5);
-    --primary: var(--color-ring-primary, var(--color-text-info, #60a5fa));
+    --popover-foreground: var(--color-text-primary, #ffffff);
+    --primary: var(--color-ring-primary, var(--color-text-info, #2f71e3));
     --secondary: var(--color-background-secondary, #222329);
-    --secondary-foreground: var(--color-text-primary, #f4f4f5);
+    --secondary-foreground: var(--color-text-primary, #ffffff);
     --muted: var(--color-background-secondary, #202127);
     --muted-foreground: var(--color-text-secondary, #a1a1aa);
     --accent: var(--color-background-tertiary, #282a32);
-    --accent-foreground: var(--color-text-primary, #f4f4f5);
+    --accent-foreground: var(--color-text-primary, #ffffff);
     --destructive: var(--color-text-danger, #ef4444);
     --border: var(--color-border-primary, rgba(255, 255, 255, 0.12));
     --input: var(--color-border-primary, rgba(255, 255, 255, 0.18));
-    --ring: var(--color-ring-primary, var(--color-text-info, #60a5fa));
+    --ring: var(--color-ring-primary, var(--color-text-info, #2f71e3));
     --scroll-thumb: #52525b;
   }
 }
@@ -57,23 +57,23 @@
 :root.dark {
   color-scheme: dark;
 
-  --background: var(--color-background-primary, #101010);
-  --foreground: var(--color-text-primary, #f4f4f5);
+  --background: var(--color-background-primary, #070708);
+  --foreground: var(--color-text-primary, #ffffff);
   --card: var(--color-background-secondary, #1c1d21);
-  --card-foreground: var(--color-text-primary, #f4f4f5);
+  --card-foreground: var(--color-text-primary, #ffffff);
   --popover: var(--color-background-primary, #18191d);
-  --popover-foreground: var(--color-text-primary, #f4f4f5);
-  --primary: var(--color-ring-primary, var(--color-text-info, #60a5fa));
+  --popover-foreground: var(--color-text-primary, #ffffff);
+  --primary: var(--color-ring-primary, var(--color-text-info, #2f71e3));
   --secondary: var(--color-background-secondary, #222329);
-  --secondary-foreground: var(--color-text-primary, #f4f4f5);
+  --secondary-foreground: var(--color-text-primary, #ffffff);
   --muted: var(--color-background-secondary, #202127);
   --muted-foreground: var(--color-text-secondary, #a1a1aa);
   --accent: var(--color-background-tertiary, #282a32);
-  --accent-foreground: var(--color-text-primary, #f4f4f5);
+  --accent-foreground: var(--color-text-primary, #ffffff);
   --destructive: var(--color-text-danger, #ef4444);
   --border: var(--color-border-primary, rgba(255, 255, 255, 0.12));
   --input: var(--color-border-primary, rgba(255, 255, 255, 0.18));
-  --ring: var(--color-ring-primary, var(--color-text-info, #60a5fa));
+  --ring: var(--color-ring-primary, var(--color-text-info, #2f71e3));
   --scroll-thumb: #52525b;
 }
 
@@ -120,6 +120,20 @@
 @layer base {
   * {
     border-color: var(--border);
+  }
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 24%, transparent);
+    color: inherit;
+  }
+  button,
+  [role='button'],
+  [role='tab'],
+  [role='tablist'],
+  [role='switch'],
+  [role='checkbox'],
+  [role='combobox'],
+  [role='slider'] {
+    user-select: none;
   }
   button:not(:disabled),
   [role='button']:not([aria-disabled='true']),
