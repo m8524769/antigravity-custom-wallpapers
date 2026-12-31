@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 export type Locale = 'en' | 'zh';
 
 export function resolveLocale(raw?: string | null): Locale {
-  const tag = (raw || (typeof navigator !== 'undefined' ? navigator.language : '')).toLowerCase();
+  const tag = (raw || navigator.language || '').toLowerCase();
   return tag.startsWith('zh') ? 'zh' : 'en';
 }
 

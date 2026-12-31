@@ -39,10 +39,7 @@ export function isImageFile(file: File): boolean {
 }
 
 export function generateUploadId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID().replace(/-/g, '');
-  }
-  return `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+  return crypto.randomUUID().replace(/-/g, '');
 }
 
 function evalCurve(t: number, curve: CurveType): number {
@@ -243,17 +240,15 @@ export function decodeDataUrlImage(dataUrl: string): Promise<HTMLImageElement> {
 }
 
 export async function decodeImageFile(file: File): Promise<DecodedImage> {
-  if (typeof createImageBitmap === 'function') {
-    try {
-      const bitmap = await createImageBitmap(file);
-      return {
-        source: bitmap,
-        width: bitmap.width,
-        height: bitmap.height,
-        close: () => bitmap.close(),
-      };
-    } catch {}
-  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    return {
+      source: bitmap,
+      width: bitmap.width,
+      height: bitmap.height,
+      close: () => bitmap.close(),
+    };
+  } catch {}
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.src = url;

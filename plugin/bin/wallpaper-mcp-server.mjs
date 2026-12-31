@@ -9,11 +9,8 @@ import {
   deleteFeatherPreset,
   deleteWallpaperSet,
   discardWallpaperStaging,
-  ensureThemesSynced,
-  getFeatherState,
-  getHostUiState,
+  getGallerySnapshot,
   getSetSourceDir,
-  getWallpaperStatus,
   saveFeatherPreset,
   saveHostUiState,
   selectWallpaperSet,
@@ -27,6 +24,9 @@ const RESOURCE_URI = 'ui://custom-wallpapers/gallery.html';
 const RESOURCE_MIME = 'text/html;profile=mcp-app';
 const RESOURCE_META = { ui: { prefersBorder: false } };
 const GALLERY_HTML_PATH = join(PLUGIN_ROOT, 'assets', 'gallery-app.html');
+const BOOTSTRAP_PAGE_SIZE = 12;
+const MAX_PAGE_LIMIT = 100;
+const MAX_BOOT_THUMB_CHARS = 3 * 1024 * 1024;
 
 const MODE_CONFIG_SCHEMA = {
   type: 'object',
@@ -68,6 +68,12 @@ const TOOLS = [
       properties: {
         hostTheme: { type: 'string', enum: ['light', 'dark'] },
         hostBg: { type: 'string' },
+        ids: {
+          type: 'array',
+          items: { type: 'string' },
+          maxItems: MAX_PAGE_LIMIT,
+        },
+        metaOnly: { type: 'boolean' },
       },
       additionalProperties: false,
     },
@@ -241,13 +247,50 @@ const TOOLS = [
 ];
 
 const thumbCache = new Map();
+let htmlTemplateCache = null;
 
-function readThumbDataUrl(setId, activeKeys) {
+function readGalleryTemplate() {
+  const st = statSync(GALLERY_HTML_PATH);
+  if (
+    htmlTemplateCache &&
+    htmlTemplateCache.mtimeMs === st.mtimeMs &&
+    htmlTemplateCache.size === st.size
+  ) {
+    return htmlTemplateCache.html;
+  }
+  const html = readFileSync(GALLERY_HTML_PATH, 'utf-8');
+  htmlTemplateCache = { mtimeMs: st.mtimeMs, size: st.size, html };
+  return html;
+}
+
+function serializeInlineJson(value) {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function pruneThumbCache(sets) {
+  if (thumbCache.size === 0) return;
+  const validPaths = new Set();
+  for (const id of sets) {
+    const dir = getSetSourceDir(id);
+    if (!dir) continue;
+    validPaths.add(join(dir, 'thumb.webp'));
+    validPaths.add(join(dir, 'home.webp'));
+  }
+  for (const key of thumbCache.keys()) {
+    if (!validPaths.has(key)) thumbCache.delete(key);
+  }
+}
+
+function readThumbDataUrl(setId) {
   const dir = getSetSourceDir(setId);
   if (!dir) return '';
   const thumbPath = join(dir, 'thumb.webp');
   const filePath = existsSync(thumbPath) ? thumbPath : join(dir, 'home.webp');
-  if (activeKeys) activeKeys.add(filePath);
   try {
     const mtimeMs = statSync(filePath).mtimeMs;
     const cached = thumbCache.get(filePath);
@@ -261,8 +304,21 @@ function readThumbDataUrl(setId, activeKeys) {
   }
 }
 
-function buildItemPayload(id, activeKeys) {
-  return { id, thumb: readThumbDataUrl(id, activeKeys) };
+function buildItemPayload(id) {
+  return { id, thumb: readThumbDataUrl(id) };
+}
+
+function buildBootItems(sets) {
+  const items = [];
+  let totalChars = 0;
+  for (const id of sets) {
+    if (items.length >= BOOTSTRAP_PAGE_SIZE) break;
+    const item = buildItemPayload(id);
+    if (items.length > 0 && totalChars + item.thumb.length > MAX_BOOT_THUMB_CHARS) break;
+    totalChars += item.thumb.length;
+    items.push(item);
+  }
+  return items;
 }
 
 function send(msg) {
@@ -287,10 +343,19 @@ function toolErr(text) {
   return { isError: true, content: [{ type: 'text', text }] };
 }
 
+function buildMetaPayload(snap) {
+  return {
+    activeLightId: snap.activeLightId,
+    activeDarkId: snap.activeDarkId,
+    autoRotate: snap.autoRotate,
+    setIds: snap.sets,
+    feather: snap.feather,
+  };
+}
+
 function handleToolCall(name, args) {
   if (name === 'open_gallery') {
-    ensureThemesSynced();
-    const { activeLightId, activeDarkId, autoRotate } = getWallpaperStatus();
+    const { activeLightId, activeDarkId, autoRotate } = getGallerySnapshot({ syncThemes: true });
     return toolOk('Opened Wallpapers gallery.', { activeLightId, activeDarkId, autoRotate });
   }
 
@@ -298,19 +363,30 @@ function handleToolCall(name, args) {
     if (args.hostTheme || args.hostBg) {
       saveHostUiState({ theme: args.hostTheme, bg: args.hostBg });
     }
-    ensureThemesSynced();
-    const { activeLightId, activeDarkId, autoRotate, sets } = getWallpaperStatus();
-    const activeKeys = new Set();
-    const items = sets.map((id) => buildItemPayload(id, activeKeys));
-    for (const key of thumbCache.keys()) {
-      if (!activeKeys.has(key)) thumbCache.delete(key);
+    const snap = getGallerySnapshot({ syncThemes: true });
+    pruneThumbCache(snap.sets);
+    const meta = buildMetaPayload(snap);
+    if (args.metaOnly === true) {
+      return toolOk('Synced gallery metadata.', meta);
+    }
+    if (Array.isArray(args.ids)) {
+      const validSet = new Set(snap.sets);
+      const seen = new Set();
+      const targetIds = [];
+      for (const rawId of args.ids) {
+        if (typeof rawId !== 'string' || !validSet.has(rawId) || seen.has(rawId)) continue;
+        seen.add(rawId);
+        targetIds.push(rawId);
+        if (targetIds.length >= MAX_PAGE_LIMIT) break;
+      }
+      return toolOk('Loaded requested wallpapers.', {
+        ...meta,
+        items: targetIds.map((id) => buildItemPayload(id)),
+      });
     }
     return toolOk('Loaded wallpapers.', {
-      activeLightId,
-      activeDarkId,
-      autoRotate,
-      items,
-      feather: getFeatherState(),
+      ...meta,
+      items: snap.sets.map((id) => buildItemPayload(id)),
     });
   }
 
@@ -320,9 +396,7 @@ function handleToolCall(name, args) {
   }
 
   if (name === 'select_item') {
-    const mode =
-      args.mode === 'light' || args.mode === 'dark' || args.mode === 'both' ? args.mode : 'both';
-    const res = selectWallpaperSet(args.id, mode);
+    const res = selectWallpaperSet(args.id, args.mode);
     if (!res.ok) return toolErr(res.reason || 'Failed to switch wallpaper.');
     return toolOk('Switched wallpaper.', {
       activeLightId: res.activeLightId,
@@ -369,9 +443,7 @@ function handleToolCall(name, args) {
   }
 
   if (name === 'commit_import') {
-    const res = commitWallpaperImport(args.uploadId, {
-      applyMode: typeof args.applyMode === 'string' ? args.applyMode : 'none',
-    });
+    const res = commitWallpaperImport(args.uploadId, { applyMode: args.applyMode });
     if (!res.ok) return toolErr(res.reason || 'Failed to commit import.');
     const item = buildItemPayload(res.id);
     return toolOk('Imported wallpaper.', {
@@ -440,8 +512,10 @@ function handleToolCall(name, args) {
 }
 
 function renderGalleryHtml() {
-  let html = readFileSync(GALLERY_HTML_PATH, 'utf-8');
-  const { theme, bg } = getHostUiState();
+  let html = readGalleryTemplate();
+  const snap = getGallerySnapshot({ syncThemes: true });
+  pruneThumbCache(snap.sets);
+  const { theme, bg } = snap.hostUi;
   if (theme) {
     const cls = theme === 'dark' ? ' class="dark"' : '';
     const bgStyle = bg ? `--color-background-primary:${bg};background-color:${bg};` : '';
@@ -465,7 +539,29 @@ function renderGalleryHtml() {
         .replace(/<body>/i, () => `<body style="background:${bg}">`);
     }
   }
+  const bootJson = serializeInlineJson({
+    activeLightId: snap.activeLightId,
+    activeDarkId: snap.activeDarkId,
+    autoRotate: snap.autoRotate,
+    items: buildBootItems(snap.sets),
+    feather: snap.feather,
+  });
+  html = html.replace(
+    /<script\s+id="wallpapers-boot"\s+type="application\/json">[^<]*<\/script>/i,
+    () => `<script id="wallpapers-boot" type="application/json">${bootJson}</script>`,
+  );
   return html;
+}
+
+function scheduleWarmup() {
+  const timer = setTimeout(() => {
+    try {
+      readGalleryTemplate();
+      const snap = getGallerySnapshot({ syncThemes: false });
+      buildBootItems(snap.sets);
+    } catch {}
+  }, 50);
+  timer.unref();
 }
 
 function handleMessage(msg) {
@@ -564,3 +660,4 @@ rl.on('line', (line) => {
   handleMessage(parsed);
 });
 rl.on('close', () => process.exit(0));
+scheduleWarmup();

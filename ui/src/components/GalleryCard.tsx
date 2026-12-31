@@ -8,6 +8,7 @@ interface GalleryCardProps {
   isLightActive: boolean;
   isDarkActive: boolean;
   targetMode: PreviewMode;
+  deferred?: boolean;
   disabled?: boolean;
   onSelect: () => void;
   onSelectBoth: () => void;
@@ -19,6 +20,7 @@ export function GalleryCard({
   isLightActive,
   isDarkActive,
   targetMode,
+  deferred = false,
   disabled,
   onSelect,
   onSelectBoth,
@@ -34,10 +36,11 @@ export function GalleryCard({
       ? t.card.badgeTitleLight
       : t.card.badgeTitleDark;
 
-  return (
+  const card = (
     <div
       className={cn(
         'group relative aspect-video overflow-hidden rounded-xl bg-card transition-shadow',
+        deferred && 'pointer-events-auto',
         isTargetActive
           ? 'ring-2 ring-primary ring-offset-2 ring-offset-background shadow-[0_12px_28px_-10px_rgba(0,0,0,0.38)]'
           : 'ring-1 ring-border/70 hover:ring-2 hover:ring-primary/55 hover:shadow-[0_8px_22px_-10px_rgba(0,0,0,0.30)]',
@@ -62,7 +65,10 @@ export function GalleryCard({
         <img
           src={src}
           alt=""
+          width={640}
+          height={360}
           decoding="async"
+          loading={deferred ? 'lazy' : undefined}
           className="block h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
         />
 
@@ -123,4 +129,9 @@ export function GalleryCard({
       </div>
     </div>
   );
+
+  if (deferred) {
+    return <div className="gallery-card-deferred pointer-events-none -m-1.5 p-1.5">{card}</div>;
+  }
+  return card;
 }

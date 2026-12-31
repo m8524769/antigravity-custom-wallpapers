@@ -26,12 +26,44 @@ import {
   type WallpaperItem,
 } from '@/lib/types';
 
-const preInjectedTheme =
-  typeof document !== 'undefined' ? document.documentElement.dataset.theme : undefined;
+const PAGE_SIZE = 12;
+
+interface BootPayload {
+  activeLightId: string | null;
+  activeDarkId: string | null;
+  autoRotate: boolean;
+  items: WallpaperItem[];
+  feather?: FeatherState;
+}
+
+function readBootPayload(): BootPayload | null {
+  const el = document.getElementById('wallpapers-boot');
+  const raw = el?.textContent?.trim();
+  el?.remove();
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<BootPayload>;
+    if (!Array.isArray(parsed?.items)) return null;
+    return {
+      activeLightId: parsed.activeLightId ?? null,
+      activeDarkId: parsed.activeDarkId ?? null,
+      autoRotate: parsed.autoRotate === true,
+      items: parsed.items,
+      feather: parsed.feather,
+    };
+  } catch {
+    return null;
+  }
+}
+
+const initialBoot = readBootPayload();
+const hasInitialBoot = initialBoot !== null;
+
+const preInjectedTheme = document.documentElement.dataset.theme;
 const initialSystemMode: PreviewMode =
   preInjectedTheme === 'dark' || preInjectedTheme === 'light'
     ? preInjectedTheme
-    : typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+    : window.matchMedia('(prefers-color-scheme: dark)').matches
       ? 'dark'
       : 'light';
 
@@ -48,6 +80,8 @@ export function App() {
   const manualPreviewRef = useRef(false);
   const selectSeqRef = useRef(0);
   const toggleSeqRef = useRef(0);
+  const loadEpochRef = useRef(0);
+  const deletedIdsRef = useRef<Set<string>>(new Set());
   const toastTimerRef = useRef<number | undefined>(undefined);
 
   const [locale, setLocale] = useState<Locale>(() => resolveLocale());
@@ -59,20 +93,32 @@ export function App() {
     preInjectedTheme === 'dark' || preInjectedTheme === 'light',
   );
   const [connected, setConnected] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!hasInitialBoot);
   const [loadError, setLoadError] = useState<'loadFailed' | 'connectFailed' | null>(null);
-  const [items, setItems] = useState<WallpaperItem[]>([]);
-  const [activeLightId, setActiveLightId] = useState<string | null>(null);
-  const [activeDarkId, setActiveDarkId] = useState<string | null>(null);
-  const [autoRotate, setAutoRotate] = useState(false);
+  const [items, setItems] = useState<WallpaperItem[]>(() => initialBoot?.items ?? []);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const [activeLightId, setActiveLightId] = useState<string | null>(
+    () => initialBoot?.activeLightId ?? null,
+  );
+  const [activeDarkId, setActiveDarkId] = useState<string | null>(
+    () => initialBoot?.activeDarkId ?? null,
+  );
+  const [autoRotate, setAutoRotate] = useState(() => initialBoot?.autoRotate ?? false);
   const [previewMode, setPreviewMode] = useState<PreviewMode>(initialSystemMode);
-  const [feather, setFeather] = useState<FeatherState>(INITIAL_FEATHER_STATE);
+  const [feather, setFeather] = useState<FeatherState>(
+    () => initialBoot?.feather ?? INITIAL_FEATHER_STATE,
+  );
 
   const [importOpen, setImportOpen] = useState(false);
+  const [importMounted, setImportMounted] = useState(false);
   const [droppedFiles, setDroppedFiles] = useState<File[]>([]);
   const [emptyDragging, setEmptyDragging] = useState(false);
   const [tunerOpen, setTunerOpen] = useState(false);
+  const [tunerMounted, setTunerMounted] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<WallpaperItem | null>(null);
+  const [deleteMounted, setDeleteMounted] = useState(false);
+  const [deleteThumb, setDeleteThumb] = useState('');
   const [deleting, setDeleting] = useState(false);
 
   const [toast, setToast] = useState<{ text: string; tone: 'info' | 'error'; visible: boolean }>({
@@ -121,35 +167,105 @@ export function App() {
     };
   }, []);
 
+  const fetchMissingByIds = useCallback(
+    async (idsToFetch: string[], orderedServerIds: string[], epoch: number) => {
+      const orderMap = new Map(orderedServerIds.map((id, idx) => [id, idx]));
+      let firstChunk = true;
+      for (let i = 0; i < idsToFetch.length && epoch === loadEpochRef.current; i += PAGE_SIZE) {
+        const chunk = idsToFetch
+          .slice(i, i + PAGE_SIZE)
+          .filter((id) => !deletedIdsRef.current.has(id));
+        if (chunk.length === 0) continue;
+        const res = await callTool('list_items', { ids: chunk });
+        if (epoch !== loadEpochRef.current) return;
+        const sc = res.structuredContent;
+        if (res.isError || !Array.isArray(sc?.items)) {
+          if (firstChunk && itemsRef.current.length === 0) setLoadError('loadFailed');
+          return;
+        }
+        const pageItems = (sc.items as WallpaperItem[]).filter(
+          (item) => !deletedIdsRef.current.has(item.id),
+        );
+        if (pageItems.length > 0) {
+          setItems((prev) => {
+            const byId = new Map(prev.map((item) => [item.id, item]));
+            let changed = false;
+            for (const item of pageItems) {
+              if (!byId.has(item.id)) {
+                byId.set(item.id, item);
+                changed = true;
+              }
+            }
+            if (!changed) return prev;
+            return Array.from(byId.values()).sort((a, b) => {
+              const ia = orderMap.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+              const ib = orderMap.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+              return ia - ib;
+            });
+          });
+        }
+        if (firstChunk) {
+          setLoading(false);
+          firstChunk = false;
+        }
+      }
+    },
+    [callTool],
+  );
+
   const loadWallpapers = useCallback(
     async (hostMeta?: { hostTheme?: PreviewMode; hostBg?: string }) => {
-      setLoading(true);
+      const epoch = ++loadEpochRef.current;
       setLoadError(null);
+      if (!hasInitialBoot) setLoading(true);
       try {
-        const args: Record<string, unknown> = {};
+        const args: Record<string, unknown> = { metaOnly: true };
         if (hostMeta?.hostTheme) args.hostTheme = hostMeta.hostTheme;
         if (hostMeta?.hostBg) args.hostBg = hostMeta.hostBg;
         const res = await callTool('list_items', args);
+        if (epoch !== loadEpochRef.current) return;
         const sc = res.structuredContent;
-        if (res.isError || !Array.isArray(sc?.items)) {
-          setLoadError('loadFailed');
+        if (res.isError || !sc || !Array.isArray(sc.setIds)) {
+          if (hasInitialBoot) setConnected(true);
+          else if (itemsRef.current.length === 0) setLoadError('loadFailed');
           return;
         }
-        setItems(sc.items as WallpaperItem[]);
         applyFeatherPayload(sc.feather);
-        if (selectSeqRef.current === 0) {
-          syncActiveFromPayload(sc);
-        }
+        if (selectSeqRef.current === 0) syncActiveFromPayload(sc);
         if (toggleSeqRef.current === 0 && typeof sc.autoRotate === 'boolean') {
           setAutoRotate(sc.autoRotate);
         }
+        const serverIds = sc.setIds as string[];
+        const validServerIds = new Set(serverIds);
+        const loadedIds = new Set<string>();
+        const curItems = itemsRef.current;
+        const pruned = curItems.filter((item) => {
+          if (deletedIdsRef.current.has(item.id) || !validServerIds.has(item.id)) return false;
+          loadedIds.add(item.id);
+          return true;
+        });
+        if (pruned.length !== curItems.length) {
+          setItems(pruned);
+        }
+        setConnected(true);
+        const missingIds = serverIds.filter(
+          (id) => !loadedIds.has(id) && !deletedIdsRef.current.has(id),
+        );
+        if (missingIds.length > 0) {
+          await fetchMissingByIds(missingIds, serverIds, epoch);
+        }
       } catch {
-        setLoadError('loadFailed');
+        if (epoch === loadEpochRef.current) {
+          if (hasInitialBoot) setConnected(true);
+          else if (itemsRef.current.length === 0) setLoadError('loadFailed');
+        }
       } finally {
-        setLoading(false);
+        if (epoch === loadEpochRef.current) {
+          setLoading(false);
+        }
       }
     },
-    [applyFeatherPayload, callTool, syncActiveFromPayload],
+    [applyFeatherPayload, callTool, fetchMissingByIds, syncActiveFromPayload],
   );
 
   const applyHostCtx = useCallback(
@@ -183,7 +299,7 @@ export function App() {
   const boot = useCallback(async () => {
     if (bootPromiseRef.current) return bootPromiseRef.current;
     const run = (async () => {
-      setLoading(true);
+      if (!hasInitialBoot) setLoading(true);
       setLoadError(null);
       try {
         let hostMeta: { hostTheme?: PreviewMode; hostBg?: string } | undefined;
@@ -202,7 +318,6 @@ export function App() {
           app.onhostcontextchanged = (ctx) => applyHostCtx(ctx, true);
           await app.connect();
           appRef.current = app;
-          setConnected(true);
           const ctx = app.getHostContext();
           if (ctx) {
             applyHostCtx(ctx, false);
@@ -274,22 +389,18 @@ export function App() {
       if (res.isError || !sc) {
         setActiveLightId(prevLight);
         setActiveDarkId(prevDark);
-        showToast(tRef.current.toast.selectFailed, true);
+        showToast(t.toast.selectFailed, true);
         return;
       }
       syncActiveFromPayload(sc);
       showToast(
-        mode === 'both'
-          ? tRef.current.toast.setBoth
-          : mode === 'light'
-            ? tRef.current.toast.setLight
-            : tRef.current.toast.setDark,
+        mode === 'both' ? t.toast.setBoth : mode === 'light' ? t.toast.setLight : t.toast.setDark,
       );
     } catch {
       if (seq !== selectSeqRef.current) return;
       setActiveLightId(prevLight);
       setActiveDarkId(prevDark);
-      showToast(tRef.current.toast.selectFailed, true);
+      showToast(t.toast.selectFailed, true);
     }
   }
 
@@ -303,15 +414,15 @@ export function App() {
       const nextAuto = res.structuredContent?.autoRotate;
       if (res.isError || typeof nextAuto !== 'boolean') {
         setAutoRotate(previous);
-        showToast(tRef.current.toast.saveSettingFailed, true);
+        showToast(t.toast.saveSettingFailed, true);
         return;
       }
       setAutoRotate(nextAuto);
-      showToast(nextAuto ? tRef.current.toast.autoRotateOn : tRef.current.toast.autoRotateOff);
+      showToast(nextAuto ? t.toast.autoRotateOn : t.toast.autoRotateOff);
     } catch {
       if (seq !== toggleSeqRef.current) return;
       setAutoRotate(previous);
-      showToast(tRef.current.toast.saveSettingFailed, true);
+      showToast(t.toast.saveSettingFailed, true);
     }
   }
 
@@ -320,22 +431,40 @@ export function App() {
     setDeleting(true);
     try {
       const res = await callTool('delete_item', { id: deleteTarget.id });
-      if (res.isError) throw new Error(tRef.current.toast.deleteFailed);
+      if (res.isError) throw new Error(t.toast.deleteFailed);
       const sc = res.structuredContent;
       selectSeqRef.current++;
+      deletedIdsRef.current.add(deleteTarget.id);
       setItems((prev) => prev.filter((item) => item.id !== deleteTarget.id));
       syncActiveFromPayload(sc);
       applyFeatherPayload(sc?.feather);
       setDeleteTarget(null);
-      showToast(tRef.current.toast.deleted);
+      showToast(t.toast.deleted);
     } catch {
-      showToast(tRef.current.toast.deleteFailed, true);
+      showToast(t.toast.deleteFailed, true);
     } finally {
       setDeleting(false);
     }
   }
 
-  const controlsLocked = loading || deleting;
+  const openImportDialog = (files: File[] = []) => {
+    setDroppedFiles(files);
+    setImportMounted(true);
+    setImportOpen(true);
+  };
+
+  const openTunerDialog = () => {
+    setTunerMounted(true);
+    setTunerOpen(true);
+  };
+
+  const openDeleteDialog = (item: WallpaperItem) => {
+    setDeleteThumb(item.thumb);
+    setDeleteMounted(true);
+    setDeleteTarget(item);
+  };
+
+  const controlsLocked = !connected || loading || deleting;
 
   return (
     <I18nContext value={t}>
@@ -385,8 +514,8 @@ export function App() {
               type="button"
               size="sm"
               variant="outline"
-              disabled={!connected || controlsLocked || items.length === 0}
-              onClick={() => setTunerOpen(true)}
+              disabled={controlsLocked || items.length === 0}
+              onClick={openTunerDialog}
             >
               <SlidersHorizontal className="size-4" aria-hidden="true" />
               <span>{t.header.featherTuner}</span>
@@ -396,11 +525,8 @@ export function App() {
               type="button"
               size="sm"
               variant="default"
-              disabled={!connected || controlsLocked}
-              onClick={() => {
-                setDroppedFiles([]);
-                setImportOpen(true);
-              }}
+              disabled={controlsLocked}
+              onClick={() => openImportDialog()}
             >
               <Plus className="size-4" aria-hidden="true" />
               <span>{t.header.import}</span>
@@ -438,8 +564,7 @@ export function App() {
                   showToast(t.import.pickImagesError, true);
                   return;
                 }
-                setDroppedFiles(files);
-                setImportOpen(true);
+                openImportDialog(files);
               }}
               className={cn(
                 'mx-auto mt-8 flex max-w-md flex-col items-center justify-center gap-3.5 rounded-2xl border border-dashed px-6 py-12 text-center transition-colors',
@@ -457,10 +582,7 @@ export function App() {
                 type="button"
                 variant="default"
                 disabled={!connected}
-                onClick={() => {
-                  setDroppedFiles([]);
-                  setImportOpen(true);
-                }}
+                onClick={() => openImportDialog()}
               >
                 <Plus className="size-4" aria-hidden="true" />
                 <span>{t.empty.action}</span>
@@ -468,84 +590,95 @@ export function App() {
             </div>
           ) : (
             <section aria-label={t.gallery.listAria} className="gallery-grid">
-              {items.map((item) => (
+              {items.map((item, idx) => (
                 <GalleryCard
                   key={item.id}
                   src={item.thumb}
                   isLightActive={item.id === activeLightId}
                   isDarkActive={item.id === activeDarkId}
                   targetMode={previewMode}
+                  deferred={idx >= PAGE_SIZE}
                   disabled={controlsLocked}
                   onSelect={() => void handleSelectWallpaper(item.id, previewMode)}
                   onSelectBoth={() => void handleSelectWallpaper(item.id, 'both')}
-                  onRequestDelete={() => setDeleteTarget(item)}
+                  onRequestDelete={() => openDeleteDialog(item)}
                 />
               ))}
             </section>
           )}
         </main>
 
-        <ImportDialog
-          open={importOpen}
-          initialFiles={droppedFiles}
-          targetMode={previewMode}
-          featherConfig={feather.activeConfig}
-          callTool={callTool}
-          onOpenChange={(next) => {
-            setImportOpen(next);
-            if (!next) setDroppedFiles([]);
-          }}
-          onBatchImported={({
-            items: addedItems,
-            activeLightId: nextLight,
-            activeDarkId: nextDark,
-            feather: nextFeather,
-            appliedMode,
-          }) => {
-            applyFeatherPayload(nextFeather);
-            setItems((prev) => [...prev, ...addedItems]);
-            const appliedFirst =
-              nextLight !== undefined && addedItems.some((it) => it.id === nextLight);
-            if (nextLight !== undefined) setActiveLightId(nextLight);
-            if (nextDark !== undefined) setActiveDarkId(nextDark);
-            if (appliedMode !== 'none' || appliedFirst) selectSeqRef.current++;
+        {importMounted && (
+          <ImportDialog
+            open={importOpen}
+            initialFiles={droppedFiles}
+            targetMode={previewMode}
+            featherConfig={feather.activeConfig}
+            callTool={callTool}
+            onOpenChange={(next) => {
+              setImportOpen(next);
+              if (!next) setDroppedFiles([]);
+            }}
+            onBatchImported={({
+              items: addedItems,
+              activeLightId: nextLight,
+              activeDarkId: nextDark,
+              feather: nextFeather,
+              appliedMode,
+            }) => {
+              applyFeatherPayload(nextFeather);
+              setItems((prev) => {
+                const existing = new Set(prev.map((item) => item.id));
+                const unique = addedItems.filter((item) => !existing.has(item.id));
+                return unique.length > 0 ? [...prev, ...unique] : prev;
+              });
+              const appliedFirst =
+                nextLight !== undefined && addedItems.some((it) => it.id === nextLight);
+              if (nextLight !== undefined) setActiveLightId(nextLight);
+              if (nextDark !== undefined) setActiveDarkId(nextDark);
+              if (appliedMode !== 'none' || appliedFirst) selectSeqRef.current++;
 
-            const multi = addedItems.length > 1;
-            const msg = tRef.current.toast;
-            if (appliedMode === 'both' || (appliedMode === 'none' && appliedFirst)) {
-              showToast(multi ? msg.importedBothBatch : msg.importedBothSingle);
-            } else if (appliedMode === 'light') {
-              showToast(multi ? msg.importedLightBatch : msg.importedLightSingle);
-            } else if (appliedMode === 'dark') {
-              showToast(multi ? msg.importedDarkBatch : msg.importedDarkSingle);
-            } else {
-              showToast(multi ? msg.importedOnlyBatch : msg.importedOnlySingle);
-            }
-          }}
-        />
+              const multi = addedItems.length > 1;
+              const msg = t.toast;
+              if (appliedMode === 'both' || (appliedMode === 'none' && appliedFirst)) {
+                showToast(multi ? msg.importedBothBatch : msg.importedBothSingle);
+              } else if (appliedMode === 'light') {
+                showToast(multi ? msg.importedLightBatch : msg.importedLightSingle);
+              } else if (appliedMode === 'dark') {
+                showToast(multi ? msg.importedDarkBatch : msg.importedDarkSingle);
+              } else {
+                showToast(multi ? msg.importedOnlyBatch : msg.importedOnlySingle);
+              }
+            }}
+          />
+        )}
 
-        <FeatherTunerDialog
-          open={tunerOpen}
-          initialMode={previewMode}
-          activeLightId={activeLightId}
-          activeDarkId={activeDarkId}
-          items={items}
-          feather={feather}
-          callTool={callTool}
-          onOpenChange={setTunerOpen}
-          onFeatherUpdated={applyFeatherPayload}
-          onToast={(msg) => showToast(msg)}
-        />
+        {tunerMounted && (
+          <FeatherTunerDialog
+            open={tunerOpen}
+            initialMode={previewMode}
+            activeLightId={activeLightId}
+            activeDarkId={activeDarkId}
+            items={items}
+            feather={feather}
+            callTool={callTool}
+            onOpenChange={setTunerOpen}
+            onFeatherUpdated={applyFeatherPayload}
+            onToast={(msg) => showToast(msg)}
+          />
+        )}
 
-        <DeleteConfirmDialog
-          open={deleteTarget !== null}
-          thumbSrc={deleteTarget?.thumb ?? ''}
-          deleting={deleting}
-          onOpenChange={(next) => {
-            if (!next) setDeleteTarget(null);
-          }}
-          onConfirm={() => void handleConfirmDelete()}
-        />
+        {deleteMounted && (
+          <DeleteConfirmDialog
+            open={deleteTarget !== null}
+            thumbSrc={deleteTarget?.thumb ?? deleteThumb}
+            deleting={deleting}
+            onOpenChange={(next) => {
+              if (!next) setDeleteTarget(null);
+            }}
+            onConfirm={() => void handleConfirmDelete()}
+          />
+        )}
 
         <div
           role="status"

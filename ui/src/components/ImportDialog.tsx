@@ -73,8 +73,6 @@ export function ImportDialog({
   onBatchImported,
 }: ImportDialogProps) {
   const t = useT();
-  const tRef = useRef(t);
-  tRef.current = t;
 
   const inputId = useId();
   const applyId = useId();
@@ -96,49 +94,46 @@ export function ImportDialog({
     urlsRef.current.clear();
   }, []);
 
-  const appendFiles = useCallback(
-    (files: File[], replace = false) => {
-      const valid: File[] = [];
-      let skippedInvalid = false;
-      for (const f of files) {
-        if (isImageFile(f)) valid.push(f);
-        else skippedInvalid = true;
+  const appendFiles = (files: File[], replace = false) => {
+    const valid: File[] = [];
+    let skippedInvalid = false;
+    for (const f of files) {
+      if (isImageFile(f)) valid.push(f);
+      else skippedInvalid = true;
+    }
+    if (skippedInvalid) {
+      setError(t.import.skippedNonImages);
+    } else {
+      setError('');
+    }
+    if (valid.length === 0) {
+      if (replace) {
+        revokeAllUrls();
+        setQueue([]);
       }
-      if (skippedInvalid) {
-        setError(tRef.current.import.skippedNonImages);
-      } else {
-        setError('');
+      return;
+    }
+    setQueue((prev) => {
+      const base = replace ? [] : prev;
+      if (replace) {
+        for (const item of prev) {
+          URL.revokeObjectURL(item.previewUrl);
+          urlsRef.current.delete(item.previewUrl);
+        }
       }
-      if (valid.length === 0) {
-        if (replace) {
-          revokeAllUrls();
-          setQueue([]);
-        }
-        return;
+      const seen = new Set(base.map((q) => fileFingerprint(q.file)));
+      const next = [...base];
+      for (const file of valid) {
+        const fp = fileFingerprint(file);
+        if (seen.has(fp)) continue;
+        seen.add(fp);
+        const previewUrl = URL.createObjectURL(file);
+        urlsRef.current.add(previewUrl);
+        next.push({ key: `${fp}::${next.length}`, file, previewUrl, status: 'pending' });
       }
-      setQueue((prev) => {
-        const base = replace ? [] : prev;
-        if (replace) {
-          for (const item of prev) {
-            URL.revokeObjectURL(item.previewUrl);
-            urlsRef.current.delete(item.previewUrl);
-          }
-        }
-        const seen = new Set(base.map((q) => fileFingerprint(q.file)));
-        const next = [...base];
-        for (const file of valid) {
-          const fp = fileFingerprint(file);
-          if (seen.has(fp)) continue;
-          seen.add(fp);
-          const previewUrl = URL.createObjectURL(file);
-          urlsRef.current.add(previewUrl);
-          next.push({ key: `${fp}::${next.length}`, file, previewUrl, status: 'pending' });
-        }
-        return next;
-      });
-    },
-    [revokeAllUrls],
-  );
+      return next;
+    });
+  };
 
   const removeQueued = useCallback((key: string) => {
     setQueue((prev) => {
@@ -173,7 +168,7 @@ export function ImportDialog({
 
   async function stageAsset(uploadId: string, name: AssetName, data: string): Promise<void> {
     const res = await callTool('stage_asset', { uploadId, name, data });
-    if (res.isError) throw new Error(tRef.current.import.stageFailed);
+    if (res.isError) throw new Error(t.import.stageFailed);
   }
 
   async function processAndCommitFile(
@@ -217,7 +212,7 @@ export function ImportDialog({
       const commitRes = await callTool('commit_import', { uploadId, applyMode });
       const sc = commitRes.structuredContent;
       const item = sc?.item as WallpaperItem | undefined;
-      if (commitRes.isError || !item?.id) throw new Error(tRef.current.import.commitFailed);
+      if (commitRes.isError || !item?.id) throw new Error(t.import.commitFailed);
       return {
         item,
         activeLightId:
@@ -281,10 +276,10 @@ export function ImportDialog({
       } catch (err) {
         const msg =
           err instanceof FeatherError
-            ? tRef.current.errors[err.code]
+            ? t.errors[err.code]
             : err instanceof Error && err.message
               ? err.message
-              : tRef.current.import.genericFailed;
+              : t.import.genericFailed;
         failedNames.push(entry.file.name);
         setQueue((prev) =>
           prev.map((q) => (q.key === entry.key ? { ...q, status: 'error', error: msg } : q)),
@@ -337,7 +332,7 @@ export function ImportDialog({
         }
         return next;
       });
-      setError(tRef.current.import.partialFailed(failedNames));
+      setError(t.import.partialFailed(failedNames));
     }
   }
 
