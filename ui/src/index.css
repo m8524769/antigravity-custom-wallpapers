@@ -153,6 +153,11 @@
   gap: 16px;
 }
 
+.gallery-card-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 200px;
+}
+
 @container (min-width: 900px) {
   .gallery-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));

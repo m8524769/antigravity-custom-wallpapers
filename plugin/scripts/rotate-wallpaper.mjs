@@ -507,7 +507,7 @@ function sanitizeCustomPresets(rawPresets) {
   return out;
 }
 
-function buildFeatherStateFrom(st) {
+function buildFeatherStateFrom(st, sets = listWallpaperSets()) {
   const custom = sanitizeCustomPresets(st.featherPresets);
   const presets = [
     { ...DEFAULT_PRESET, light: { ...DEFAULT_PRESET.light }, dark: { ...DEFAULT_PRESET.dark } },
@@ -522,7 +522,7 @@ function buildFeatherStateFrom(st) {
   const defaultSigs = computeLayer1Signatures(DEFAULT_FEATHER_CONFIG);
   const rawBaked = st.bakedBySet && typeof st.bakedBySet === 'object' ? st.bakedBySet : {};
   const bakedBySet = {};
-  for (const id of listWallpaperSets()) {
+  for (const id of sets) {
     const entry = rawBaked[id];
     bakedBySet[id] = {
       light:
@@ -537,10 +537,6 @@ function buildFeatherStateFrom(st) {
     presets,
     bakedBySet,
   };
-}
-
-export function getFeatherState() {
-  return buildFeatherStateFrom(readState());
 }
 
 function removeThemeFile(fname) {
@@ -579,30 +575,41 @@ function writeThemeFiles(lightId, darkId) {
   return okLight && okDark;
 }
 
-export function ensureThemesSynced() {
-  const sets = listWallpaperSets();
-  const st = readState();
-  const { themeValid } = resolveActiveSets(sets, st);
-  if (!themeValid) {
+function extractHostUiState(st) {
+  const raw = st.hostUi;
+  if (!raw || typeof raw !== 'object') return { theme: null, bg: '' };
+  const theme = raw.theme === 'dark' || raw.theme === 'light' ? raw.theme : null;
+  const bg =
+    typeof raw.bg === 'string' && SAFE_CSS_COLOR_RE.test(raw.bg.trim()) ? raw.bg.trim() : '';
+  return { theme, bg };
+}
+
+export function getGallerySnapshot({ syncThemes = false } = {}) {
+  let sets = listWallpaperSets();
+  let st = readState();
+  let resolved = resolveActiveSets(sets, st);
+  if (syncThemes && !resolved.themeValid) {
     tryWithLock(
       () => {
         const freshSets = listWallpaperSets();
         const freshSt = readState();
         const cur = resolveActiveSets(freshSets, freshSt);
         if (!cur.themeValid) writeThemeFiles(cur.activeLightId, cur.activeDarkId);
+        sets = freshSets;
+        st = freshSt;
+        resolved = cur;
       },
       () => false,
     );
   }
-}
-
-export function getHostUiState() {
-  const raw = readState().hostUi;
-  if (!raw || typeof raw !== 'object') return { theme: null, bg: '' };
-  const theme = raw.theme === 'dark' || raw.theme === 'light' ? raw.theme : null;
-  const bg =
-    typeof raw.bg === 'string' && SAFE_CSS_COLOR_RE.test(raw.bg.trim()) ? raw.bg.trim() : '';
-  return { theme, bg };
+  return {
+    activeLightId: resolved.activeLightId,
+    activeDarkId: resolved.activeDarkId,
+    autoRotate: st.autoRotate === true,
+    sets,
+    feather: buildFeatherStateFrom(st, sets),
+    hostUi: extractHostUiState(st),
+  };
 }
 
 export function saveHostUiState({ theme, bg }) {
@@ -625,13 +632,6 @@ export function saveHostUiState({ theme, bg }) {
   );
 }
 
-export function getWallpaperStatus() {
-  const sets = listWallpaperSets();
-  const st = readState();
-  const { activeLightId, activeDarkId } = resolveActiveSets(sets, st);
-  return { activeLightId, activeDarkId, autoRotate: st.autoRotate === true, sets };
-}
-
 export function selectWallpaperSet(targetId, mode = 'both') {
   return tryWithLock(
     () => {
@@ -642,14 +642,7 @@ export function selectWallpaperSet(targetId, mode = 'both') {
       const autoRotate = st.autoRotate === true;
       const { activeLightId, activeDarkId, themeValid } = resolveActiveSets(sets, st);
       if (!id || !sets.includes(id)) {
-        return {
-          ok: false,
-          changed: false,
-          activeLightId,
-          activeDarkId,
-          autoRotate,
-          reason: 'invalid_set',
-        };
+        return { ok: false, reason: 'invalid_set' };
       }
       const nextLightId = selectMode === 'light' || selectMode === 'both' ? id : activeLightId;
       const nextDarkId = selectMode === 'dark' || selectMode === 'both' ? id : activeDarkId;
@@ -669,14 +662,7 @@ export function selectWallpaperSet(targetId, mode = 'both') {
         };
       }
       if (!writeThemeFiles(nextLightId, nextDarkId)) {
-        return {
-          ok: false,
-          changed: false,
-          activeLightId,
-          activeDarkId,
-          autoRotate,
-          reason: 'write_failed',
-        };
+        return { ok: false, reason: 'write_failed' };
       }
       const nextState = {
         ...st,
@@ -687,14 +673,7 @@ export function selectWallpaperSet(targetId, mode = 'both') {
       };
       if (!atomicWriteJson(STATE_PATH, nextState)) {
         writeThemeFiles(activeLightId, activeDarkId);
-        return {
-          ok: false,
-          changed: false,
-          activeLightId,
-          activeDarkId,
-          autoRotate,
-          reason: 'state_write_failed',
-        };
+        return { ok: false, reason: 'state_write_failed' };
       }
       return {
         ok: true,
@@ -704,7 +683,7 @@ export function selectWallpaperSet(targetId, mode = 'both') {
         autoRotate,
       };
     },
-    (reason) => ({ ok: false, changed: false, reason }),
+    (reason) => ({ ok: false, reason }),
   );
 }
 
@@ -717,13 +696,7 @@ export function deleteWallpaperSet(targetId) {
       const autoRotate = st.autoRotate === true;
       const prev = resolveActiveSets(sets, st);
       if (!id || !sets.includes(id)) {
-        return {
-          ok: false,
-          activeLightId: prev.activeLightId,
-          activeDarkId: prev.activeDarkId,
-          autoRotate,
-          reason: 'invalid_set',
-        };
+        return { ok: false, reason: 'invalid_set' };
       }
 
       const sourceDir = join(STORE_WALLPAPERS_DIR, id);
@@ -731,13 +704,7 @@ export function deleteWallpaperSet(targetId) {
         rmSync(sourceDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
       } catch {}
       if (existsSync(sourceDir)) {
-        return {
-          ok: false,
-          activeLightId: prev.activeLightId,
-          activeDarkId: prev.activeDarkId,
-          autoRotate,
-          reason: 'delete_failed',
-        };
+        return { ok: false, reason: 'delete_failed' };
       }
 
       for (const dir of [
@@ -776,13 +743,7 @@ export function deleteWallpaperSet(targetId) {
       const stateOk = atomicWriteJson(STATE_PATH, nextState);
       const themeOk = writeThemeFiles(nextLightId, nextDarkId);
       if (!stateOk || !themeOk) {
-        return {
-          ok: false,
-          activeLightId: nextLightId,
-          activeDarkId: nextDarkId,
-          autoRotate,
-          reason: !stateOk ? 'state_write_failed' : 'theme_write_failed',
-        };
+        return { ok: false, reason: !stateOk ? 'state_write_failed' : 'theme_write_failed' };
       }
       return {
         ok: true,
@@ -1090,7 +1051,6 @@ export function stageWallpaperAsset(uploadId, name, base64Data) {
   if (base64Data.length > MAX_BASE64_LEN) {
     return { ok: false, reason: 'asset_too_large' };
   }
-  cleanupStaleStaging();
   const buf = Buffer.from(base64Data, 'base64');
   if (!isValidWebp(buf)) return { ok: false, reason: 'invalid_webp' };
   const dest = join(STAGE_DIR, uploadId, `${name}.webp`);
@@ -1117,11 +1077,10 @@ export function commitWallpaperImport(uploadId, { applyMode = 'none' } = {}) {
 
       for (const fname of files) {
         const p = join(stagePath, fname);
-        if (!existsSync(p)) return { ok: false, reason: `missing_${fname}` };
         try {
-          if (!isValidWebp(readFileSync(p))) return { ok: false, reason: `invalid_${fname}` };
+          if (statSync(p).size < 12) return { ok: false, reason: `invalid_${fname}` };
         } catch {
-          return { ok: false, reason: `unreadable_${fname}` };
+          return { ok: false, reason: `missing_${fname}` };
         }
       }
 

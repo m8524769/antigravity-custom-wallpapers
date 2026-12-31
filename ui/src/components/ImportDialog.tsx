@@ -112,7 +112,7 @@ export function ImportDialog({
       if (valid.length === 0) {
         if (replace) {
           revokeAllUrls();
-          setQueue([]);
+          setQueue((prev) => (prev.length === 0 ? prev : []));
         }
         return;
       }
@@ -161,7 +161,7 @@ export function ImportDialog({
       appendFiles(initialFiles, true);
     } else {
       revokeAllUrls();
-      setQueue([]);
+      setQueue((prev) => (prev.length === 0 ? prev : []));
       setProgress(0);
       setError('');
     }
@@ -173,7 +173,7 @@ export function ImportDialog({
 
   async function stageAsset(uploadId: string, name: AssetName, data: string): Promise<void> {
     const res = await callTool('stage_asset', { uploadId, name, data });
-    if (res.isError) throw new Error(tRef.current.import.stageFailed);
+    if (res.isError) throw new Error(t.import.stageFailed);
   }
 
   async function processAndCommitFile(
@@ -217,7 +217,7 @@ export function ImportDialog({
       const commitRes = await callTool('commit_import', { uploadId, applyMode });
       const sc = commitRes.structuredContent;
       const item = sc?.item as WallpaperItem | undefined;
-      if (commitRes.isError || !item?.id) throw new Error(tRef.current.import.commitFailed);
+      if (commitRes.isError || !item?.id) throw new Error(t.import.commitFailed);
       return {
         item,
         activeLightId:
@@ -281,10 +281,10 @@ export function ImportDialog({
       } catch (err) {
         const msg =
           err instanceof FeatherError
-            ? tRef.current.errors[err.code]
+            ? t.errors[err.code]
             : err instanceof Error && err.message
               ? err.message
-              : tRef.current.import.genericFailed;
+              : t.import.genericFailed;
         failedNames.push(entry.file.name);
         setQueue((prev) =>
           prev.map((q) => (q.key === entry.key ? { ...q, status: 'error', error: msg } : q)),
@@ -337,7 +337,7 @@ export function ImportDialog({
         }
         return next;
       });
-      setError(tRef.current.import.partialFailed(failedNames));
+      setError(t.import.partialFailed(failedNames));
     }
   }
 

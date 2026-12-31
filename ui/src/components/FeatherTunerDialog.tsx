@@ -122,8 +122,6 @@ export function FeatherTunerDialog({
   onToast,
 }: FeatherTunerDialogProps) {
   const t = useT();
-  const tRef = useRef(t);
-  tRef.current = t;
 
   const applyAllId = useId();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -223,15 +221,15 @@ export function FeatherTunerDialog({
       });
       const sc = res.structuredContent;
       if (res.isError || typeof sc?.presetId !== 'string') {
-        throw new Error(tRef.current.tuner.presetCreateFailed);
+        throw new Error(t.tuner.presetCreateFailed);
       }
       onFeatherUpdated(sc.feather);
       setPresetId(sc.presetId);
       setCreatingPreset(false);
       setNewPresetName('');
-      onToast(tRef.current.tuner.presetCreated(trimmed));
+      onToast(t.tuner.presetCreated(trimmed));
     } catch (err) {
-      setError(err instanceof Error ? err.message : tRef.current.tuner.presetCreateFailed);
+      setError(err instanceof Error ? err.message : t.tuner.presetCreateFailed);
     } finally {
       setBusy(false);
     }
@@ -248,11 +246,11 @@ export function FeatherTunerDialog({
         light: draft.light,
         dark: draft.dark,
       });
-      if (res.isError) throw new Error(tRef.current.tuner.presetUpdateFailed);
+      if (res.isError) throw new Error(t.tuner.presetUpdateFailed);
       onFeatherUpdated(res.structuredContent?.feather);
-      onToast(tRef.current.tuner.presetUpdated(selectedPreset.name));
+      onToast(t.tuner.presetUpdated(selectedPreset.name));
     } catch (err) {
-      setError(err instanceof Error ? err.message : tRef.current.tuner.presetUpdateFailed);
+      setError(err instanceof Error ? err.message : t.tuner.presetUpdateFailed);
     } finally {
       setBusy(false);
     }
@@ -264,12 +262,12 @@ export function FeatherTunerDialog({
     setError('');
     try {
       const res = await callTool('delete_preset', { id: selectedPreset.id });
-      if (res.isError) throw new Error(tRef.current.tuner.presetDeleteFailed);
+      if (res.isError) throw new Error(t.tuner.presetDeleteFailed);
       onFeatherUpdated(res.structuredContent?.feather);
       setPresetId('default');
-      onToast(tRef.current.tuner.presetDeleted(selectedPreset.name));
+      onToast(t.tuner.presetDeleted(selectedPreset.name));
     } catch (err) {
-      setError(err instanceof Error ? err.message : tRef.current.tuner.presetDeleteFailed);
+      setError(err instanceof Error ? err.message : t.tuner.presetDeleteFailed);
     } finally {
       setBusy(false);
     }
@@ -282,7 +280,7 @@ export function FeatherTunerDialog({
     const srcRes = await callTool('get_source', { id: setId });
     const dataUrl =
       typeof srcRes.structuredContent?.dataUrl === 'string' ? srcRes.structuredContent.dataUrl : '';
-    if (srcRes.isError || !dataUrl) throw new Error(tRef.current.tuner.readSourceFailed);
+    if (srcRes.isError || !dataUrl) throw new Error(t.tuner.readSourceFailed);
 
     const img = new Image();
     img.src = dataUrl;
@@ -304,7 +302,7 @@ export function FeatherTunerDialog({
           signature: entry.sig,
           reload: i === modes.length - 1,
         });
-        if (updRes.isError) throw new Error(tRef.current.tuner.writeChatFailed);
+        if (updRes.isError) throw new Error(t.tuner.writeChatFailed);
         onFeatherUpdated(updRes.structuredContent?.feather);
       }
     } finally {
@@ -323,7 +321,7 @@ export function FeatherTunerDialog({
         light: draft.light,
         dark: draft.dark,
       });
-      if (colRes.isError) throw new Error(tRef.current.tuner.saveConfigFailed);
+      if (colRes.isError) throw new Error(t.tuner.saveConfigFailed);
       const latestFeather = colRes.structuredContent?.feather as FeatherState | undefined;
       onFeatherUpdated(latestFeather);
 
@@ -347,9 +345,10 @@ export function FeatherTunerDialog({
       };
 
       if (applyAll) {
-        for (const item of items) {
-          enqueue(item.id, 'light');
-          enqueue(item.id, 'dark');
+        const allIds = new Set([...items.map((item) => item.id), ...Object.keys(bakedMap)]);
+        for (const id of allIds) {
+          enqueue(id, 'light');
+          enqueue(id, 'dark');
         }
       } else {
         const lightTarget = activeLightId ?? items[0]?.id ?? null;
@@ -368,16 +367,16 @@ export function FeatherTunerDialog({
       setBusy(false);
       setApplyStage('idle');
       onOpenChange(false);
-      onToast(applyAll ? tRef.current.tuner.appliedAll : tRef.current.tuner.appliedCurrent);
+      onToast(applyAll ? t.tuner.appliedAll : t.tuner.appliedCurrent);
     } catch (err) {
       setBusy(false);
       setApplyStage('idle');
       const msg =
         err instanceof FeatherError
-          ? tRef.current.errors[err.code]
+          ? t.errors[err.code]
           : err instanceof Error && err.message
             ? err.message
-            : tRef.current.tuner.applyFailed;
+            : t.tuner.applyFailed;
       setError(msg);
     }
   }

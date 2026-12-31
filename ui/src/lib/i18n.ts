@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 export type Locale = 'en' | 'zh';
 
 export function resolveLocale(raw?: string | null): Locale {
-  const tag = (raw || (typeof navigator !== 'undefined' ? navigator.language : '')).toLowerCase();
+  const tag = (raw || navigator.language || '').toLowerCase();
   return tag.startsWith('zh') ? 'zh' : 'en';
 }
 
@@ -154,6 +154,7 @@ const en = {
   errors: {
     notConnected: 'Gallery service is not connected',
     loadFailed: 'Failed to load wallpapers',
+    partialLoadFailed: 'Some wallpapers failed to load',
     connectFailed: 'Failed to connect to gallery service',
     canvasUnavailable: 'Canvas is unavailable',
     webpUnsupported: 'WebP encoding is not supported in this environment',
@@ -310,6 +311,7 @@ const zh: Messages = {
   errors: {
     notConnected: '画廊服务尚未连接',
     loadFailed: '加载壁纸预览失败',
+    partialLoadFailed: '部分壁纸加载失败',
     connectFailed: '连接画廊服务失败',
     canvasUnavailable: 'Canvas 不可用',
     webpUnsupported: '当前环境不支持 WebP 编码',

@@ -71,6 +71,10 @@ const requiredAnchors = [
   ['<html lang="...">', /<html\s+lang="[^"]*">/i],
   ['<style id="host-boot">', /<style id="host-boot">[^<]*<\/style>/i],
   ['<body>', /<body>/i],
+  [
+    '<script id="wallpapers-boot">',
+    /<script\s+id="wallpapers-boot"\s+type="application\/json">[^<]*<\/script>/i,
+  ],
 ];
 for (const [label, pattern] of requiredAnchors) {
   if (!pattern.test(html)) {

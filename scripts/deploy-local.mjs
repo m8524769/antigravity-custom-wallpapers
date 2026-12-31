@@ -57,9 +57,8 @@ cpSync(DIST_DIR, TARGET_DIR, { recursive: true, force: true });
 pruneObsolete(DIST_DIR, TARGET_DIR);
 
 const modUrl = pathToFileURL(join(TARGET_DIR, 'scripts', 'rotate-wallpaper.mjs')).href;
-const { ensureThemesSynced, getWallpaperStatus } = await import(modUrl);
-ensureThemesSynced();
-const status = getWallpaperStatus();
+const { getGallerySnapshot } = await import(modUrl);
+const status = getGallerySnapshot({ syncThemes: true });
 
 console.log(`Deployed dist -> ${TARGET_DIR}`);
 console.log(
