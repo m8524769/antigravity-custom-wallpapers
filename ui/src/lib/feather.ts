@@ -179,7 +179,8 @@ export function computeWorstContrast(
   mode: PreviewMode,
   cfg: Pick<FeatherModeConfig, 'fadeMax' | 'colOpacity'>,
 ): { ratio: number; grade: ContrastGrade } {
-  const transmittance = Math.min(1, Math.max(0, (1 - cfg.fadeMax) * (1 - cfg.colOpacity)));
+  const alpha = Math.min(255, Math.max(0, Math.round(255 * (1 - cfg.fadeMax)))) / 255;
+  const transmittance = Math.min(1, Math.max(0, alpha * (1 - cfg.colOpacity)));
   let bgLum: number;
   let fgLum: number;
   if (mode === 'light') {
