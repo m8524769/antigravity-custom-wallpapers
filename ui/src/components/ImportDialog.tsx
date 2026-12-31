@@ -1,6 +1,14 @@
 import { cn } from 'cn';
-import { Check, Loader2, Plus, Upload, X } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Check, Loader2, Plus, RotateCcw, Upload, X } from 'lucide-react';
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -32,12 +40,240 @@ import {
 import { useT } from '@/lib/i18n';
 import type { ApplyMode, AssetName, FeatherPair, PreviewMode, WallpaperItem } from '@/lib/types';
 
+const TARGET_ASPECT = TARGET_W / TARGET_H;
+
+type CropAxis = 'none' | 'x' | 'y';
+
 interface QueuedFile {
   key: string;
   file: File;
   previewUrl: string;
   status: 'pending' | 'processing' | 'done' | 'error';
   error?: string;
+  focalX: number;
+  focalY: number;
+  aspect?: number;
+}
+
+function getCropAxis(aspect?: number): CropAxis {
+  if (!aspect) return 'none';
+  if (aspect > TARGET_ASPECT * 1.01) return 'x';
+  if (aspect < TARGET_ASPECT / 1.01) return 'y';
+  return 'none';
+}
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+interface CropPreviewFrameProps {
+  entry: QueuedFile;
+  compact?: boolean;
+  disabled: boolean;
+  className?: string;
+  onAspect: (key: string, aspect: number) => void;
+  onFocalChange: (key: string, focalX: number, focalY: number) => void;
+  onRemove: (key: string) => void;
+}
+
+function CropPreviewFrame({
+  entry,
+  compact = false,
+  disabled,
+  className,
+  onAspect,
+  onFocalChange,
+  onRemove,
+}: CropPreviewFrameProps) {
+  const t = useT();
+  const dragRef = useRef<{
+    pointerId: number;
+    startClient: number;
+    startFocal: number;
+    maxPan: number;
+    axis: 'x' | 'y';
+  } | null>(null);
+  const [panning, setPanning] = useState(false);
+
+  const axis = getCropAxis(entry.aspect);
+  const canPan = axis !== 'none' && !disabled && entry.status !== 'done';
+  const isShifted = Math.abs(entry.focalX - 0.5) > 0.005 || Math.abs(entry.focalY - 0.5) > 0.005;
+
+  const setAxisFocal = (next: number) => {
+    const clamped = clamp01(next);
+    if (axis === 'y') onFocalChange(entry.key, entry.focalX, clamped);
+    else if (axis === 'x') onFocalChange(entry.key, clamped, entry.focalY);
+  };
+
+  const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!canPan || e.button !== 0 || !entry.aspect) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const maxPan =
+      axis === 'y'
+        ? rect.width / entry.aspect - rect.height
+        : rect.height * entry.aspect - rect.width;
+    if (maxPan <= 1) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startClient: axis === 'y' ? e.clientY : e.clientX,
+      startFocal: axis === 'y' ? entry.focalY : entry.focalX,
+      maxPan,
+      axis,
+    };
+    setPanning(true);
+  };
+
+  const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    if (!canPan) {
+      dragRef.current = null;
+      setPanning(false);
+      return;
+    }
+    const client = drag.axis === 'y' ? e.clientY : e.clientX;
+    setAxisFocal(drag.startFocal - (client - drag.startClient) / drag.maxPan);
+  };
+
+  const endPan = (e: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    setPanning(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!canPan) return;
+    const step = 0.05;
+    const cur = axis === 'y' ? entry.focalY : entry.focalX;
+    const decKey = axis === 'y' ? 'ArrowUp' : 'ArrowLeft';
+    const incKey = axis === 'y' ? 'ArrowDown' : 'ArrowRight';
+    if (e.key === decKey) {
+      e.preventDefault();
+      setAxisFocal(cur - step);
+    } else if (e.key === incKey) {
+      e.preventDefault();
+      setAxisFocal(cur + step);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setAxisFocal(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setAxisFocal(1);
+    }
+  };
+
+  return (
+    <div
+      className={cn(
+        'relative aspect-video overflow-hidden border bg-secondary',
+        compact ? 'rounded-lg' : 'rounded-xl',
+        className,
+      )}
+    >
+      <div
+        tabIndex={canPan ? 0 : undefined}
+        role={canPan ? 'slider' : undefined}
+        aria-label={canPan ? (axis === 'y' ? t.import.cropAriaY : t.import.cropAriaX) : undefined}
+        aria-orientation={canPan ? (axis === 'y' ? 'vertical' : 'horizontal') : undefined}
+        aria-valuemin={canPan ? 0 : undefined}
+        aria-valuemax={canPan ? 100 : undefined}
+        aria-valuenow={
+          canPan ? Math.round((axis === 'y' ? entry.focalY : entry.focalX) * 100) : undefined
+        }
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={endPan}
+        onPointerCancel={endPan}
+        onLostPointerCapture={endPan}
+        onDoubleClick={() => {
+          if (canPan) onFocalChange(entry.key, 0.5, 0.5);
+        }}
+        onKeyDown={handleKeyDown}
+        className={cn(
+          'h-full w-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          canPan && 'touch-none select-none',
+          canPan && (panning ? 'cursor-grabbing' : 'cursor-grab'),
+        )}
+      >
+        <img
+          src={entry.previewUrl}
+          alt=""
+          draggable={false}
+          style={{ objectPosition: `${entry.focalX * 100}% ${entry.focalY * 100}%` }}
+          onLoad={(e) => {
+            const { naturalWidth, naturalHeight } = e.currentTarget;
+            if (naturalWidth > 0 && naturalHeight > 0) {
+              onAspect(entry.key, naturalWidth / naturalHeight);
+            }
+          }}
+          className={cn(
+            'block h-full w-full object-cover transition-opacity',
+            entry.status === 'processing' && 'opacity-70',
+          )}
+        />
+      </div>
+
+      {entry.status === 'processing' && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/45 text-white">
+          <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+        </div>
+      )}
+
+      {entry.status === 'done' && (
+        <div
+          className={cn(
+            'absolute inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground shadow',
+            compact ? 'top-1.5 right-1.5 size-6' : 'top-2 right-2 size-7',
+          )}
+        >
+          <Check className="size-3.5 stroke-[2.5]" aria-hidden="true" />
+        </div>
+      )}
+
+      {canPan && isShifted && (
+        <button
+          type="button"
+          title={t.import.cropResetAria}
+          aria-label={t.import.cropResetAria}
+          onClick={() => onFocalChange(entry.key, 0.5, 0.5)}
+          className={cn(
+            'absolute inline-flex cursor-pointer items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-primary',
+            compact ? 'top-1.5 left-1.5 size-6' : 'top-2 left-2 size-7',
+          )}
+        >
+          <RotateCcw className={compact ? 'size-3.5' : 'size-4'} aria-hidden="true" />
+        </button>
+      )}
+
+      {!disabled && entry.status !== 'done' && (
+        <button
+          type="button"
+          aria-label={t.import.removeAria(entry.file.name)}
+          onClick={() => onRemove(entry.key)}
+          className={cn(
+            'absolute inline-flex cursor-pointer items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-destructive',
+            compact ? 'top-1.5 right-1.5 size-6' : 'top-2 right-2 size-7',
+          )}
+        >
+          <X className={compact ? 'size-3.5' : 'size-4'} aria-hidden="true" />
+        </button>
+      )}
+
+      <span
+        className={cn(
+          'pointer-events-none absolute truncate bg-black/65 text-white',
+          compact
+            ? 'right-1.5 bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[11px]'
+            : 'right-2 bottom-2 left-2 rounded-md px-2.5 py-1 text-center text-xs',
+        )}
+      >
+        {entry.file.name}
+      </span>
+    </div>
+  );
 }
 
 interface ImportDialogProps {
@@ -132,7 +368,14 @@ export function ImportDialog({
           seen.add(fp);
           const previewUrl = URL.createObjectURL(file);
           urlsRef.current.add(previewUrl);
-          next.push({ key: `${fp}::${next.length}`, file, previewUrl, status: 'pending' });
+          next.push({
+            key: `${fp}::${next.length}`,
+            file,
+            previewUrl,
+            status: 'pending',
+            focalX: 0.5,
+            focalY: 0.5,
+          });
         }
         return next;
       });
@@ -150,6 +393,26 @@ export function ImportDialog({
       return prev.filter((q) => q.key !== key);
     });
     setError('');
+  }, []);
+
+  const recordAspect = useCallback((key: string, aspect: number) => {
+    setQueue((prev) => {
+      const idx = prev.findIndex((q) => q.key === key);
+      if (idx < 0 || prev[idx].aspect === aspect) return prev;
+      const next = [...prev];
+      next[idx] = { ...prev[idx], aspect };
+      return next;
+    });
+  }, []);
+
+  const updateFocal = useCallback((key: string, focalX: number, focalY: number) => {
+    setQueue((prev) => {
+      const idx = prev.findIndex((q) => q.key === key);
+      if (idx < 0 || (prev[idx].focalX === focalX && prev[idx].focalY === focalY)) return prev;
+      const next = [...prev];
+      next[idx] = { ...prev[idx], focalX, focalY };
+      return next;
+    });
   }, []);
 
   useEffect(() => {
@@ -173,12 +436,14 @@ export function ImportDialog({
 
   async function stageAsset(uploadId: string, name: AssetName, data: string): Promise<void> {
     const res = await callTool('stage_asset', { uploadId, name, data });
-    if (res.isError) throw new Error(t.import.stageFailed);
+    if (res.isError) throw new Error(tRef.current.import.stageFailed);
   }
 
   async function processAndCommitFile(
     file: File,
     applyMode: ApplyMode,
+    focalX: number,
+    focalY: number,
   ): Promise<{
     item: WallpaperItem;
     activeLightId?: string | null;
@@ -191,7 +456,7 @@ export function ImportDialog({
     let thumbCanvas: HTMLCanvasElement | null = null;
     try {
       try {
-        homeCanvas = renderCroppedCanvas(decoded, TARGET_W, TARGET_H, '#121214');
+        homeCanvas = renderCroppedCanvas(decoded, TARGET_W, TARGET_H, '#121214', focalX, focalY);
         thumbCanvas = renderCroppedCanvas(
           { source: homeCanvas, width: TARGET_W, height: TARGET_H, close: () => {} },
           THUMB_W,
@@ -217,7 +482,7 @@ export function ImportDialog({
       const commitRes = await callTool('commit_import', { uploadId, applyMode });
       const sc = commitRes.structuredContent;
       const item = sc?.item as WallpaperItem | undefined;
-      if (commitRes.isError || !item?.id) throw new Error(t.import.commitFailed);
+      if (commitRes.isError || !item?.id) throw new Error(tRef.current.import.commitFailed);
       return {
         item,
         activeLightId:
@@ -270,7 +535,7 @@ export function ImportDialog({
       );
       try {
         const stepApply: ApplyMode = isLast ? desiredApplyMode : 'none';
-        const res = await processAndCommitFile(entry.file, stepApply);
+        const res = await processAndCommitFile(entry.file, stepApply, entry.focalX, entry.focalY);
         importedItems.push(res.item);
         if (res.activeLightId !== undefined) latestActiveLightId = res.activeLightId;
         if (res.activeDarkId !== undefined) latestActiveDarkId = res.activeDarkId;
@@ -281,10 +546,10 @@ export function ImportDialog({
       } catch (err) {
         const msg =
           err instanceof FeatherError
-            ? t.errors[err.code]
+            ? tRef.current.errors[err.code]
             : err instanceof Error && err.message
               ? err.message
-              : t.import.genericFailed;
+              : tRef.current.import.genericFailed;
         failedNames.push(entry.file.name);
         setQueue((prev) =>
           prev.map((q) => (q.key === entry.key ? { ...q, status: 'error', error: msg } : q)),
@@ -337,11 +602,15 @@ export function ImportDialog({
         }
         return next;
       });
-      setError(t.import.partialFailed(failedNames));
+      setError(tRef.current.import.partialFailed(failedNames));
     }
   }
 
   const pendingCount = queue.filter((q) => q.status !== 'done').length;
+  const singleAxis =
+    queue.length === 1 && queue[0].status !== 'done' ? getCropAxis(queue[0].aspect) : 'none';
+  const hasBatchPannable =
+    queue.length > 1 && queue.some((q) => q.status !== 'done' && getCropAxis(q.aspect) !== 'none');
 
   return (
     <Dialog
@@ -416,36 +685,25 @@ export function ImportDialog({
             </label>
           ) : queue.length === 1 ? (
             <div className="flex flex-col gap-2.5">
-              <div
-                className={cn(
-                  'relative aspect-video overflow-hidden rounded-xl border bg-secondary',
-                  dragging ? 'border-primary ring-2 ring-primary/30' : 'border-border',
+              <CropPreviewFrame
+                entry={queue[0]}
+                disabled={uploading}
+                className={dragging ? 'border-primary ring-2 ring-primary/30' : 'border-border'}
+                onAspect={recordAspect}
+                onFocalChange={updateFocal}
+                onRemove={removeQueued}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {singleAxis !== 'none' && !uploading && (
+                  <span className="text-xs text-muted-foreground">
+                    {singleAxis === 'y' ? t.import.cropHintY : t.import.cropHintX}
+                  </span>
                 )}
-              >
-                <img
-                  src={queue[0].previewUrl}
-                  alt=""
-                  className="block h-full w-full object-cover"
-                />
-                {!uploading && (
-                  <button
-                    type="button"
-                    aria-label={t.import.removeAria(queue[0].file.name)}
-                    onClick={() => removeQueued(queue[0].key)}
-                    className="absolute top-2 right-2 inline-flex size-7 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-destructive"
-                  >
-                    <X className="size-4" aria-hidden="true" />
-                  </button>
-                )}
-                <span className="absolute right-2 bottom-2 left-2 truncate rounded-md bg-black/65 px-2.5 py-1 text-center text-xs text-white">
-                  {queue[0].file.name}
-                </span>
-              </div>
-              <div className="flex items-center justify-end">
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
+                  className="ml-auto"
                   disabled={uploading}
                   onClick={() => inputRef.current?.click()}
                 >
@@ -455,66 +713,44 @@ export function ImportDialog({
               </div>
             </div>
           ) : (
-            <div
-              className={cn(
-                'grid grid-cols-2 gap-3 rounded-xl p-0.5 transition-colors sm:grid-cols-3',
-                dragging && 'ring-2 ring-primary/40',
-              )}
-            >
-              {queue.map((entry) => (
-                <div
-                  key={entry.key}
-                  className={cn(
-                    'relative aspect-video overflow-hidden rounded-lg border bg-secondary',
-                    entry.status === 'error'
-                      ? 'border-destructive'
-                      : entry.status === 'done'
-                        ? 'border-primary'
-                        : 'border-border',
-                  )}
-                >
-                  <img
-                    src={entry.previewUrl}
-                    alt=""
-                    className={cn(
-                      'block h-full w-full object-cover transition-opacity',
-                      entry.status === 'processing' && 'opacity-70',
-                    )}
+            <div className="flex flex-col gap-2">
+              <div
+                className={cn(
+                  'grid grid-cols-2 gap-3 rounded-xl p-0.5 transition-colors sm:grid-cols-3',
+                  dragging && 'ring-2 ring-primary/40',
+                )}
+              >
+                {queue.map((entry) => (
+                  <CropPreviewFrame
+                    key={entry.key}
+                    entry={entry}
+                    compact
+                    disabled={uploading}
+                    className={
+                      entry.status === 'error'
+                        ? 'border-destructive'
+                        : entry.status === 'done'
+                          ? 'border-primary'
+                          : 'border-border'
+                    }
+                    onAspect={recordAspect}
+                    onFocalChange={updateFocal}
+                    onRemove={removeQueued}
                   />
-                  {entry.status === 'processing' && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/45 text-white">
-                      <Loader2 className="size-5 animate-spin" aria-hidden="true" />
-                    </div>
-                  )}
-                  {entry.status === 'done' && (
-                    <div className="absolute top-1.5 right-1.5 inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow">
-                      <Check className="size-3.5 stroke-[2.5]" aria-hidden="true" />
-                    </div>
-                  )}
-                  {!uploading && entry.status !== 'done' && (
-                    <button
-                      type="button"
-                      aria-label={t.import.removeAria(entry.file.name)}
-                      onClick={() => removeQueued(entry.key)}
-                      className="absolute top-1.5 right-1.5 inline-flex size-6 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-destructive"
-                    >
-                      <X className="size-3.5" aria-hidden="true" />
-                    </button>
-                  )}
-                  <span className="absolute right-1.5 bottom-1.5 left-1.5 truncate rounded bg-black/65 px-1.5 py-0.5 text-[11px] text-white">
-                    {entry.file.name}
-                  </span>
-                </div>
-              ))}
+                ))}
 
-              {!uploading && (
-                <label
-                  htmlFor={inputId}
-                  className="flex aspect-video cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-secondary/60 text-xs text-muted-foreground transition-colors hover:border-primary hover:bg-accent hover:text-foreground"
-                >
-                  <Plus className="size-5" aria-hidden="true" />
-                  <span>{t.import.addMoreShort}</span>
-                </label>
+                {!uploading && (
+                  <label
+                    htmlFor={inputId}
+                    className="flex aspect-video cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-secondary/60 text-xs text-muted-foreground transition-colors hover:border-primary hover:bg-accent hover:text-foreground"
+                  >
+                    <Plus className="size-5" aria-hidden="true" />
+                    <span>{t.import.addMoreShort}</span>
+                  </label>
+                )}
+              </div>
+              {hasBatchPannable && !uploading && (
+                <span className="text-xs text-muted-foreground">{t.import.cropHintBatch}</span>
               )}
             </div>
           )}
