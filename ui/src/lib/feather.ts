@@ -271,6 +271,8 @@ export function renderCroppedCanvas(
   width: number,
   height: number,
   bgColor: string,
+  focalX = 0.5,
+  focalY = 0.5,
 ): HTMLCanvasElement {
   if (!img.width || !img.height || img.width <= 0 || img.height <= 0) {
     throw new FeatherError('invalidDimensions');
@@ -287,16 +289,18 @@ export function renderCroppedCanvas(
 
   const targetAspect = width / height;
   const srcAspect = img.width / img.height;
+  const fx = Math.min(1, Math.max(0, focalX));
+  const fy = Math.min(1, Math.max(0, focalY));
   let sx = 0;
   let sy = 0;
   let sw = img.width;
   let sh = img.height;
   if (srcAspect > targetAspect) {
     sw = img.height * targetAspect;
-    sx = (img.width - sw) / 2;
+    sx = (img.width - sw) * fx;
   } else if (srcAspect < targetAspect) {
     sh = img.width / targetAspect;
-    sy = (img.height - sh) / 2;
+    sy = (img.height - sh) * fy;
   }
   ctx.drawImage(img.source, sx, sy, sw, sh, 0, 0, width, height);
   return canvas;
