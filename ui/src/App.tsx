@@ -95,6 +95,7 @@ export function App() {
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(!hasInitialBoot);
   const [loadError, setLoadError] = useState<'loadFailed' | 'connectFailed' | null>(null);
+  const [partialLoadError, setPartialLoadError] = useState(false);
   const [items, setItems] = useState<WallpaperItem[]>(() => initialBoot?.items ?? []);
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -181,6 +182,7 @@ export function App() {
         const sc = res.structuredContent;
         if (res.isError || !Array.isArray(sc?.items)) {
           if (firstChunk && itemsRef.current.length === 0) setLoadError('loadFailed');
+          else setPartialLoadError(true);
           return;
         }
         const pageItems = (sc.items as WallpaperItem[]).filter(
@@ -191,7 +193,8 @@ export function App() {
             const byId = new Map(prev.map((item) => [item.id, item]));
             let changed = false;
             for (const item of pageItems) {
-              if (!byId.has(item.id)) {
+              const existing = byId.get(item.id);
+              if (!existing || (!existing.thumb && item.thumb)) {
                 byId.set(item.id, item);
                 changed = true;
               }
@@ -217,6 +220,7 @@ export function App() {
     async (hostMeta?: { hostTheme?: PreviewMode; hostBg?: string }) => {
       const epoch = ++loadEpochRef.current;
       setLoadError(null);
+      setPartialLoadError(false);
       if (!hasInitialBoot) setLoading(true);
       try {
         const args: Record<string, unknown> = { metaOnly: true };
@@ -226,8 +230,12 @@ export function App() {
         if (epoch !== loadEpochRef.current) return;
         const sc = res.structuredContent;
         if (res.isError || !sc || !Array.isArray(sc.setIds)) {
-          if (hasInitialBoot) setConnected(true);
-          else if (itemsRef.current.length === 0) setLoadError('loadFailed');
+          if (hasInitialBoot || itemsRef.current.length > 0) {
+            setConnected(true);
+            setPartialLoadError(true);
+          } else {
+            setLoadError('loadFailed');
+          }
           return;
         }
         applyFeatherPayload(sc.feather);
@@ -241,7 +249,7 @@ export function App() {
         const curItems = itemsRef.current;
         const pruned = curItems.filter((item) => {
           if (deletedIdsRef.current.has(item.id) || !validServerIds.has(item.id)) return false;
-          loadedIds.add(item.id);
+          if (item.thumb) loadedIds.add(item.id);
           return true;
         });
         if (pruned.length !== curItems.length) {
@@ -256,8 +264,12 @@ export function App() {
         }
       } catch {
         if (epoch === loadEpochRef.current) {
-          if (hasInitialBoot) setConnected(true);
-          else if (itemsRef.current.length === 0) setLoadError('loadFailed');
+          if (hasInitialBoot || itemsRef.current.length > 0) {
+            setConnected(true);
+            setPartialLoadError(true);
+          } else {
+            setLoadError('loadFailed');
+          }
         }
       } finally {
         if (epoch === loadEpochRef.current) {
@@ -535,6 +547,24 @@ export function App() {
         </header>
 
         <main className="flex-1 p-4 md:px-6 md:py-5">
+          {partialLoadError && !loadError && (
+            <div
+              role="alert"
+              className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-foreground"
+            >
+              <span>{t.errors.partialLoadFailed}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={loading}
+                onClick={() => void boot()}
+              >
+                <RefreshCw className="size-3.5" aria-hidden="true" />
+                <span>{t.common.retry}</span>
+              </Button>
+            </div>
+          )}
           {loading && items.length === 0 ? (
             <div className="gallery-grid">
               {Array.from({ length: 6 }).map((_, idx) => (
@@ -553,12 +583,13 @@ export function App() {
             <div
               onDragOver={(e) => {
                 e.preventDefault();
-                setEmptyDragging(true);
+                if (connected) setEmptyDragging(true);
               }}
               onDragLeave={() => setEmptyDragging(false)}
               onDrop={(e) => {
                 e.preventDefault();
                 setEmptyDragging(false);
+                if (!connected) return;
                 const files = Array.from(e.dataTransfer?.files ?? []).filter(isImageFile);
                 if (files.length === 0) {
                   showToast(t.import.pickImagesError, true);

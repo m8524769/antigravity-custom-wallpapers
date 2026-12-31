@@ -73,6 +73,8 @@ export function ImportDialog({
   onBatchImported,
 }: ImportDialogProps) {
   const t = useT();
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const inputId = useId();
   const applyId = useId();
@@ -94,46 +96,49 @@ export function ImportDialog({
     urlsRef.current.clear();
   }, []);
 
-  const appendFiles = (files: File[], replace = false) => {
-    const valid: File[] = [];
-    let skippedInvalid = false;
-    for (const f of files) {
-      if (isImageFile(f)) valid.push(f);
-      else skippedInvalid = true;
-    }
-    if (skippedInvalid) {
-      setError(t.import.skippedNonImages);
-    } else {
-      setError('');
-    }
-    if (valid.length === 0) {
-      if (replace) {
-        revokeAllUrls();
-        setQueue([]);
+  const appendFiles = useCallback(
+    (files: File[], replace = false) => {
+      const valid: File[] = [];
+      let skippedInvalid = false;
+      for (const f of files) {
+        if (isImageFile(f)) valid.push(f);
+        else skippedInvalid = true;
       }
-      return;
-    }
-    setQueue((prev) => {
-      const base = replace ? [] : prev;
-      if (replace) {
-        for (const item of prev) {
-          URL.revokeObjectURL(item.previewUrl);
-          urlsRef.current.delete(item.previewUrl);
+      if (skippedInvalid) {
+        setError(tRef.current.import.skippedNonImages);
+      } else {
+        setError('');
+      }
+      if (valid.length === 0) {
+        if (replace) {
+          revokeAllUrls();
+          setQueue((prev) => (prev.length === 0 ? prev : []));
         }
+        return;
       }
-      const seen = new Set(base.map((q) => fileFingerprint(q.file)));
-      const next = [...base];
-      for (const file of valid) {
-        const fp = fileFingerprint(file);
-        if (seen.has(fp)) continue;
-        seen.add(fp);
-        const previewUrl = URL.createObjectURL(file);
-        urlsRef.current.add(previewUrl);
-        next.push({ key: `${fp}::${next.length}`, file, previewUrl, status: 'pending' });
-      }
-      return next;
-    });
-  };
+      setQueue((prev) => {
+        const base = replace ? [] : prev;
+        if (replace) {
+          for (const item of prev) {
+            URL.revokeObjectURL(item.previewUrl);
+            urlsRef.current.delete(item.previewUrl);
+          }
+        }
+        const seen = new Set(base.map((q) => fileFingerprint(q.file)));
+        const next = [...base];
+        for (const file of valid) {
+          const fp = fileFingerprint(file);
+          if (seen.has(fp)) continue;
+          seen.add(fp);
+          const previewUrl = URL.createObjectURL(file);
+          urlsRef.current.add(previewUrl);
+          next.push({ key: `${fp}::${next.length}`, file, previewUrl, status: 'pending' });
+        }
+        return next;
+      });
+    },
+    [revokeAllUrls],
+  );
 
   const removeQueued = useCallback((key: string) => {
     setQueue((prev) => {
@@ -156,7 +161,7 @@ export function ImportDialog({
       appendFiles(initialFiles, true);
     } else {
       revokeAllUrls();
-      setQueue([]);
+      setQueue((prev) => (prev.length === 0 ? prev : []));
       setProgress(0);
       setError('');
     }
