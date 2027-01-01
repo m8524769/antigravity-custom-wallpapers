@@ -317,12 +317,12 @@ export function App() {
       })
         .then((res) => {
           if (res.isError && lastSyncedHostUiRef.current === next) {
-            lastSyncedHostUiRef.current = prev;
+            lastSyncedHostUiRef.current = {};
           }
         })
         .catch(() => {
           if (lastSyncedHostUiRef.current === next) {
-            lastSyncedHostUiRef.current = prev;
+            lastSyncedHostUiRef.current = {};
           }
         });
     },

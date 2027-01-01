@@ -406,7 +406,9 @@ function handleToolCall(name, args) {
   }
 
   if (name === 'sync_theme') {
-    saveHostUiState({ theme: args.theme, bg: args.bg });
+    if (!saveHostUiState({ theme: args.theme, bg: args.bg })) {
+      return toolErr('Failed to sync host theme.');
+    }
     return toolOk('Synced host theme.', {});
   }
 
