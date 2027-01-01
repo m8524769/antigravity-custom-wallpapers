@@ -246,6 +246,7 @@ const TOOLS = [
   },
 ];
 
+const MAX_THUMB_CACHE_ENTRIES = 64;
 const thumbCache = new Map();
 let htmlTemplateCache = null;
 
@@ -279,7 +280,6 @@ function pruneThumbCache(sets) {
     const dir = getSetSourceDir(id);
     if (!dir) continue;
     validPaths.add(join(dir, 'thumb.webp'));
-    validPaths.add(join(dir, 'home.webp'));
   }
   for (const key of thumbCache.keys()) {
     if (!validPaths.has(key)) thumbCache.delete(key);
@@ -290,13 +290,28 @@ function readThumbDataUrl(setId) {
   const dir = getSetSourceDir(setId);
   if (!dir) return '';
   const thumbPath = join(dir, 'thumb.webp');
-  const filePath = existsSync(thumbPath) ? thumbPath : join(dir, 'home.webp');
+  const isThumb = existsSync(thumbPath);
+  const filePath = isThumb ? thumbPath : join(dir, 'home.webp');
   try {
     const mtimeMs = statSync(filePath).mtimeMs;
-    const cached = thumbCache.get(filePath);
-    if (cached && cached.mtimeMs === mtimeMs) return cached.dataUrl;
+    if (isThumb) {
+      const cached = thumbCache.get(filePath);
+      if (cached && cached.mtimeMs === mtimeMs) {
+        thumbCache.delete(filePath);
+        thumbCache.set(filePath, cached);
+        return cached.dataUrl;
+      }
+    }
     const dataUrl = `data:image/webp;base64,${readFileSync(filePath).toString('base64')}`;
-    thumbCache.set(filePath, { mtimeMs, dataUrl });
+    if (isThumb) {
+      thumbCache.delete(filePath);
+      thumbCache.set(filePath, { mtimeMs, dataUrl });
+      while (thumbCache.size > MAX_THUMB_CACHE_ENTRIES) {
+        const oldestKey = thumbCache.keys().next().value;
+        if (oldestKey === undefined) break;
+        thumbCache.delete(oldestKey);
+      }
+    }
     return dataUrl;
   } catch {
     thumbCache.delete(filePath);
@@ -391,7 +406,9 @@ function handleToolCall(name, args) {
   }
 
   if (name === 'sync_theme') {
-    saveHostUiState({ theme: args.theme, bg: args.bg });
+    if (!saveHostUiState({ theme: args.theme, bg: args.bg })) {
+      return toolErr('Failed to sync host theme.');
+    }
     return toolOk('Synced host theme.', {});
   }
 

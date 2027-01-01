@@ -161,6 +161,7 @@ export function FeatherTunerDialog({
     dark: selectedPreset.dark,
   });
   const cfg = draft[mode];
+  const { rOuter, rInner, fadeMax, curve, blurPx } = cfg;
   const centerVis = Math.round((1 - cfg.fadeMax) * (1 - cfg.colOpacity) * 100);
   const worstContrast = computeWorstContrast(mode, cfg);
   const colVeilBg = useMemo(() => buildColVeilGradient(mode, cfg), [mode, cfg]);
@@ -169,21 +170,20 @@ export function FeatherTunerDialog({
     const preferredId = mode === 'light' ? activeLightId : activeDarkId;
     return items.find((i) => i.id === preferredId) || items[0] || null;
   }, [items, mode, activeLightId, activeDarkId]);
+  const activeThumb = activeItem?.thumb ?? '';
 
   useEffect(() => {
-    if (!open || !activeItem) return;
-    const thumbUrl = activeItem.thumb;
-    if (!thumbUrl) return;
+    if (!open || !activeThumb) return;
     let cancelled = false;
     const raf = window.requestAnimationFrame(() => {
-      void decodeDataUrlImage(thumbUrl)
+      void decodeDataUrlImage(activeThumb)
         .then((img) => {
           if (cancelled || !canvasRef.current) return;
           renderFeatheredToCanvas(
             img,
             THUMB_W,
             THUMB_H,
-            cfg,
+            { rOuter, rInner, fadeMax, curve, blurPx },
             canvasRef.current,
             THUMB_W / TARGET_W,
           );
@@ -194,7 +194,7 @@ export function FeatherTunerDialog({
       cancelled = true;
       window.cancelAnimationFrame(raf);
     };
-  }, [open, activeItem, mode, cfg]);
+  }, [open, activeThumb, rOuter, rInner, fadeMax, curve, blurPx]);
 
   function updateCfg(patch: Partial<FeatherModeConfig>, changed?: 'rOuter' | 'rInner') {
     setDraft((prev) => {

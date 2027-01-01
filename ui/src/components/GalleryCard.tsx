@@ -108,7 +108,7 @@ export function GalleryCard({
                 e.stopPropagation();
                 onRequestDelete();
               }}
-              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white/90 opacity-0 backdrop-blur-xs transition-all hover:bg-destructive hover:text-white focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring group-hover:opacity-100 data-[state=delayed-open]:opacity-100 data-[state=instant-open]:opacity-100 disabled:pointer-events-none"
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white/90 opacity-0 transition-[opacity,background-color,color] hover:bg-destructive hover:text-white focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring group-hover:opacity-100 data-[state=delayed-open]:opacity-100 data-[state=instant-open]:opacity-100 disabled:pointer-events-none"
             >
               <Trash2 className="size-4" aria-hidden="true" />
             </button>
@@ -127,7 +127,7 @@ export function GalleryCard({
                   e.stopPropagation();
                   onSelectBoth();
                 }}
-                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white/90 opacity-0 backdrop-blur-xs transition-all hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring group-hover:opacity-100 data-[state=delayed-open]:opacity-100 data-[state=instant-open]:opacity-100 disabled:pointer-events-none"
+                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white/90 opacity-0 transition-[opacity,background-color,color] hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring group-hover:opacity-100 data-[state=delayed-open]:opacity-100 data-[state=instant-open]:opacity-100 disabled:pointer-events-none"
               >
                 <SunMoon className="size-4" aria-hidden="true" />
               </button>
