@@ -637,20 +637,27 @@ export function getGallerySnapshot({ syncThemes = false } = {}) {
   };
 }
 
+function computeMergedHostUi(st, nextTheme, nextBg) {
+  const prev = st.hostUi && typeof st.hostUi === 'object' ? st.hostUi : {};
+  const prevTheme = prev.theme === 'dark' || prev.theme === 'light' ? prev.theme : null;
+  const prevBg = typeof prev.bg === 'string' && SAFE_CSS_COLOR_RE.test(prev.bg) ? prev.bg : '';
+  const merged = {
+    theme: nextTheme ?? prevTheme,
+    bg: nextBg || prevBg,
+  };
+  return { unchanged: prev.theme === merged.theme && prev.bg === merged.bg, merged };
+}
+
 export function saveHostUiState({ theme, bg }) {
   const nextTheme = theme === 'dark' || theme === 'light' ? theme : null;
   const nextBg = typeof bg === 'string' && SAFE_CSS_COLOR_RE.test(bg.trim()) ? bg.trim() : '';
   if (!nextTheme && !nextBg) return false;
+  if (computeMergedHostUi(readState(), nextTheme, nextBg).unchanged) return true;
   return tryWithLock(
     () => {
       const st = readState();
-      const prev = st.hostUi && typeof st.hostUi === 'object' ? st.hostUi : {};
-      const merged = {
-        theme: nextTheme ?? (prev.theme === 'dark' || prev.theme === 'light' ? prev.theme : null),
-        bg:
-          nextBg || (typeof prev.bg === 'string' && SAFE_CSS_COLOR_RE.test(prev.bg) ? prev.bg : ''),
-      };
-      if (prev.theme === merged.theme && prev.bg === merged.bg) return true;
+      const { unchanged, merged } = computeMergedHostUi(st, nextTheme, nextBg);
+      if (unchanged) return true;
       return atomicWriteJson(STATE_PATH, { ...st, hostUi: merged, updatedAt: Date.now() });
     },
     () => false,
@@ -793,11 +800,42 @@ function pickRandomExcluding(sets, excludeIds) {
   return sets[0] ?? null;
 }
 
+function checkRotateNoop(sets, st, convKey) {
+  if (sets.length === 0) {
+    return themesMatchExpected(null, null)
+      ? { rotated: false, activeLightId: null, activeDarkId: null, reason: 'no_sets' }
+      : null;
+  }
+  const { activeLightId, activeDarkId, themeValid } = resolveActiveSets(sets, st);
+  if (!themeValid) return null;
+  if (st.autoRotate !== true) {
+    return { rotated: false, activeLightId, activeDarkId, reason: 'locked' };
+  }
+  if (convKey && st.lastRotatedConversation === convKey) {
+    return {
+      rotated: false,
+      activeLightId,
+      activeDarkId,
+      reason: 'already_rotated_this_conversation',
+    };
+  }
+  return null;
+}
+
 export function rotateIfNeeded(force, conversationId = '') {
+  const convKey = typeof conversationId === 'string' ? conversationId.trim() : '';
+  if (!force) {
+    const noop = checkRotateNoop(listWallpaperSets(), readState(), convKey);
+    if (noop) return noop;
+  }
   return tryWithLock(
     () => {
       const sets = listWallpaperSets();
       const st = readState();
+      if (!force) {
+        const noop = checkRotateNoop(sets, st, convKey);
+        if (noop) return noop;
+      }
       if (sets.length === 0) {
         writeThemeFiles(null, null);
         return { rotated: false, activeLightId: null, activeDarkId: null, reason: 'no_sets' };
@@ -805,7 +843,6 @@ export function rotateIfNeeded(force, conversationId = '') {
 
       const autoRotate = st.autoRotate === true;
       const { activeLightId, activeDarkId, themeValid } = resolveActiveSets(sets, st);
-      const convKey = typeof conversationId === 'string' ? conversationId.trim() : '';
 
       if (!force) {
         if (!autoRotate) {

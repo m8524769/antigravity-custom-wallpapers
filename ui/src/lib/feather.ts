@@ -51,11 +51,9 @@ function evalCurve(t: number, curve: CurveType): number {
   return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
-function createWeightMask(
-  width: number,
-  cfg: FeatherModeConfig,
-  forAlpha: boolean,
-): HTMLCanvasElement {
+type Layer1Config = Pick<FeatherModeConfig, 'rOuter' | 'rInner' | 'fadeMax' | 'curve' | 'blurPx'>;
+
+function createWeightMask(width: number, cfg: Layer1Config, forAlpha: boolean): HTMLCanvasElement {
   const mask = document.createElement('canvas');
   mask.width = width;
   mask.height = 1;
@@ -89,7 +87,7 @@ export function renderFeatheredToCanvas(
   source: CanvasImageSource,
   width: number,
   height: number,
-  cfg: FeatherModeConfig,
+  cfg: Layer1Config,
   targetCanvas: HTMLCanvasElement,
   blurScale = 1,
 ): void {

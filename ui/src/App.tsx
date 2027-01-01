@@ -84,6 +84,7 @@ export function App() {
   const loadEpochRef = useRef(0);
   const deletedIdsRef = useRef<Set<string>>(new Set());
   const toastTimerRef = useRef<number | undefined>(undefined);
+  const lastSyncedHostUiRef = useRef<{ theme?: PreviewMode; bg?: string }>({});
 
   const [locale, setLocale] = useState<Locale>(() => resolveLocale());
   const t = MESSAGES[locale];
@@ -295,16 +296,35 @@ export function App() {
           setPreviewMode(theme);
         }
       }
-      const bg = ctx.styles?.variables?.['--color-background-primary'];
+      const bg = ctx.styles?.variables?.['--color-background-primary']?.trim();
       if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
       if (bg) document.documentElement.style.backgroundColor = bg;
       if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
-      if (persist && (theme || bg)) {
-        void callTool('sync_theme', {
-          ...(theme ? { theme } : {}),
-          ...(bg ? { bg } : {}),
-        }).catch(() => {});
+      if (!theme && !bg) return;
+      const prev = lastSyncedHostUiRef.current;
+      const nextTheme = theme ?? prev.theme;
+      const nextBg = bg || prev.bg;
+      const next = { theme: nextTheme, bg: nextBg };
+      if (!persist) {
+        lastSyncedHostUiRef.current = next;
+        return;
       }
+      if (nextTheme === prev.theme && nextBg === prev.bg) return;
+      lastSyncedHostUiRef.current = next;
+      void callTool('sync_theme', {
+        ...(theme ? { theme } : {}),
+        ...(bg ? { bg } : {}),
+      })
+        .then((res) => {
+          if (res.isError && lastSyncedHostUiRef.current === next) {
+            lastSyncedHostUiRef.current = prev;
+          }
+        })
+        .catch(() => {
+          if (lastSyncedHostUiRef.current === next) {
+            lastSyncedHostUiRef.current = prev;
+          }
+        });
     },
     [callTool],
   );
