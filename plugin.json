@@ -1,0 +1,14 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "custom-wallpapers",
+  "displayName": "Custom Wallpapers",
+  "version": "1.0.0",
+  "description": "Custom wallpaper plugin for Google Antigravity that preserves native theme colors, with a visual gallery, batch import, independent Light/Dark pairing, feathering & frosted-blur tuning, and optional new-chat rotation.",
+  "logo": "assets/logo.png",
+  "author": {
+    "name": "m8524769",
+    "url": "https://github.com/m8524769"
+  },
+  "repository": "https://github.com/m8524769/antigravity-custom-wallpapers",
+  "license": "MIT"
+}
